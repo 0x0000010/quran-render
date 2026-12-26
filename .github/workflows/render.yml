@@ -1,0 +1,28 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        required: true
+      payload:
+        required: true
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          mkdir -p fonts
+          curl -fsSL -o fonts/Amiri-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
+          curl -fsSL -o fonts/Oswald.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
+      - run: python3 render.py
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+      - run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "Rendered short"
+        env:
+          JOB: ${{ inputs.job }}
+          GH_TOKEN: ${{ github.token }}
