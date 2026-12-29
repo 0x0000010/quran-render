@@ -49,7 +49,7 @@ def main():
             f.write(line.format("BRAND", "{\\pos(540,1650)}" + clean(data.get("brand", "AHMED QURAN"))))
         if data.get("hook"):
             with open(f"s{i}.ass", "a", encoding="utf-8") as f:
-                f.write(line.format("AR", "{\\an5\\pos(540,430)\\fs100}" + clean(data["hook"])))
+                f.write(line.format("AR", "{\\an5\\pos(540,430)\\fs150}" + clean(data["hook"])))
         vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,drawbox=color=black@0.55:t=fill,ass=s{i}.ass:fontsdir=fonts"
         run("ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", video, "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-t", str(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", f"p{i}.mp4")
         parts.append(f"file 'p{i}.mp4'\n")
