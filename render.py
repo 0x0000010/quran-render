@@ -39,10 +39,10 @@ Style: BRAND,Oswald,40,&H26FFFFFF,&H00FFFFFF,&H64000000,&H64000000,0,0,0,0,100,1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
-def write_ass(path, blocks, brand, hook):
+def write_ass(path, blocks, brand, hook, hook_once=False):
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
-        for b in blocks:
+        for idx, b in enumerate(blocks):
             st, en = ass_time(b["start"]), ass_time(b["end"])
             f.write("Dialogue: 0,%s,%s,AR,,0,0,0,,{\\pos(540,920)\\fs%d}%s\n"
                     % (st, en, fit(b["ar"], 165, 140, 110), b["ar"]))
@@ -50,9 +50,9 @@ def write_ass(path, blocks, brand, hook):
                     % (st, en, fit(b["en"], 66, 56, 46), b["en"]))
             f.write("Dialogue: 0,%s,%s,BRAND,,0,0,0,,{\\pos(540,1650)}%s\n"
                     % (st, en, clean(brand)))
-            if hook:
+            if hook and (idx == 0 or not hook_once):
                 f.write("Dialogue: 0,%s,%s,AR,,0,0,0,,{\\an5\\pos(540,430)\\fs150}%s\n"
-                        % (st, ass_time(b["start"] + 4), clean(hook)))
+                        % (st, ass_time(b["start"] + 5), clean(hook)))
 
 def duration(path):
     return float(subprocess.check_output(
@@ -93,7 +93,7 @@ def render_long(data):
                        "ar": clean(s["arabic"]), "en": clean(s["english"]).upper()})
         t += d
     total = t
-    write_ass("long.ass", blocks, data.get("brand", "AHMED QURAN"), data.get("hook"))
+    write_ass("long.ass", blocks, data.get("brand", "AHMED QURAN"), data.get("hook"), hook_once=True)
     with open("alist.txt", "w") as f:
         for i in range(len(segs)):
             f.write("file 'a%d.mp3'\n" % i)
