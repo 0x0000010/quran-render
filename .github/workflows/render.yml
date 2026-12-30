@@ -11,7 +11,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -27,7 +27,16 @@ jobs:
       - run: python3 render.py
         env:
           PAYLOAD: ${{ inputs.payload }}
-      - run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "Rendered short"
+      - id: upload
+        run: |
+          python3 upload.py
+          echo "url=$(cat video_url.txt)" >> "$GITHUB_OUTPUT"
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "${{ steps.upload.outputs.url }}"
         env:
           JOB: ${{ inputs.job }}
           GH_TOKEN: ${{ github.token }}
