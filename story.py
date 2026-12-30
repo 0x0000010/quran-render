@@ -30,7 +30,7 @@ RATE = "+8%"
 CAPTION_Y = 1265          # lower-middle third, above the Shorts UI band
 CAPTION_FS = 80           # one size for every chunk, so captions do not jump
 CAPTION_MAX_WORDS = 4
-CAPTION_MAX_CHARS = 24    # per caption chunk, keeps the text inside the safe area
+CAPTION_MAX_CHARS = 27    # per caption chunk, keeps the text inside the safe area
 
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 VIDEO_EXT = (".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi")
@@ -231,7 +231,32 @@ def chunk_words(words, starts=None):
             chunks[-1].extend(cur)
         else:
             chunks.append(cur)
-    return chunks
+    return fix_boundaries(chunks)
+
+
+
+# Words that must not start a caption: they bind to the word before them, so a
+# break in front of them reads as a broken phrase (e.g. "ما رجعش", "وسبع تاشر").
+BINDING_PREFIX = {
+    "ما", "لا", "لم", "لن", "إن", "ان", "أن", "قد", "لقد", "كان", "كانت", "و", "ف",
+    "ثم", "لكن", "بل", "من", "في", "على", "إلى", "الى", "عن", "مع", "ولا", "اللي",
+}
+CAPTION_HARD_MAX_CHARS = 34
+
+
+def fix_boundaries(chunks):
+    """Pull a caption that starts with a binding particle back into the one before it."""
+    out = []
+    for ch in chunks:
+        if out and ch and ch[0][2].strip("،,.؟!") in BINDING_PREFIX:
+            merged = out[-1] + ch
+            if len(" ".join(x[2] for x in merged)) <= CAPTION_HARD_MAX_CHARS:
+                out[-1] = merged
+                continue
+            if len(out[-1]) > 1:
+                out[-1], ch = out[-1][:-1], [out[-1][-1]] + ch
+        out.append(ch)
+    return out
 
 
 ASS_HEADER = """[Script Info]
