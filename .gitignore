@@ -6,3 +6,4 @@ narration.mp3
 captions.ass
 list.txt
 fonts/
+__pycache__/
