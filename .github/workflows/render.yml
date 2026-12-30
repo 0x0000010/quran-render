@@ -20,11 +20,20 @@ jobs:
             sudo dpkg --configure -a || true
           done
           exit 1
+      - run: python3 -m pip install --quiet --break-system-packages edge-tts || python3 -m pip install --quiet edge-tts
       - run: |
           mkdir -p fonts
           curl -fsSL -o fonts/Amiri-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
           curl -fsSL -o fonts/Oswald.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
-      - run: python3 render.py
+          curl -fsSL -o fonts/Tajawal-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Bold.ttf
+      - run: |
+          MODE=$(python3 -c "import json,os;print(json.loads(os.environ['PAYLOAD']).get('mode',''))")
+          echo "payload mode: $MODE"
+          if [ "$MODE" = "story" ]; then
+            python3 story.py
+          else
+            python3 render.py
+          fi
         env:
           PAYLOAD: ${{ inputs.payload }}
       - id: upload
