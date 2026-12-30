@@ -6,13 +6,28 @@ Input: PAYLOAD env var (JSON) with
   description video description (upload.py)
   tags        comma separated tags (upload.py)
   script      Arabic narration, either a string or a list of sentences
-  scenes      list of image or video URLs, one per beat
+  scenes      list of scene sources, one per beat. Each entry is one of:
+                "https://..."            image or video URL, downloaded as-is
+                "/path/to/pic.jpg"      a local image or video file
+                "egyptian pharaoh"      a search phrase, resolved to a public-domain image
+                ["pharaoh", "egypt"]    alternative phrases, tried in order
+                {"terms": [...], "min_side": 1200}
+  scene_terms same as scenes, when scenes is absent
+  topic       a single search phrase used for every scene, with scene_count
+  scene_count how many scenes to resolve when only topic is given
+
+Scene images are resolved from keyless, license-clean sources (see the scene
+sources section): the Cleveland Museum of Art Open Access API (CC0) first, the
+Library of Congress Prints and Photographs API (no known restrictions) second.
+Pictures are cached under scene_cache/ and their credits are written to
+CREDITS.txt and credits.json.
 
 Output: short.mp4 at the repo root, 1080x1920 30fps h264, narration only audio,
 word-timed burned-in Arabic captions.
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -20,11 +35,13 @@ import subprocess
 import sys
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 
 W, H = 1080, 1920
 FPS = 30
-VOICE = "ar-EG-ShakirNeural"
+VOICE = os.environ.get("STORY_VOICE", "ar-EG-ShakirNeural")   # STORY_VOICE overrides without a code change
 RATE = "+8%"
 
 CAPTION_Y = 1265          # lower-middle third, above the Shorts UI band
@@ -62,12 +79,53 @@ def probe_streams(path):
     return [s.strip() for s in out.splitlines() if s.strip()]
 
 
+# ---------------------------------------------------------------- http
+
+# Both scene sources are keyless public APIs and ask only for light, identified
+# use. Keep one request at a time, pause between calls, and cache what we fetch
+# so a re-render does not touch them at all.
+HTTP_UA = "quran-render/1.0 (+https://github.com/0x0000010/quran-render)"
+HTTP_TIMEOUT = 120
+SEARCH_PAUSE = 1.0        # seconds between API calls to one source
+SCENE_MIN_SIDE = 900      # px; the frame is 1080x1920, so a smaller source goes soft
+CACHE_DIR = "scene_cache"
+
+
+def http_get(url, tries=3, accept=None):
+    """GET bytes with an identifying UA, retrying 429 and 5xx with backoff."""
+    headers = {"User-Agent": HTTP_UA}
+    if accept:
+        headers["Accept"] = accept
+    last = None
+    for attempt in range(1, tries + 1):
+        wait = 4 * attempt
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            wait = float(e.headers.get("Retry-After") or 0) or wait
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+        if attempt < tries:
+            note("retrying in %.0fs after %s" % (wait, last))
+            time.sleep(wait)
+    raise RuntimeError("GET failed after %d tries: %s (%s)" % (tries, url, last))
+
+
+def http_json(url):
+    return json.loads(http_get(url, accept="application/json").decode("utf-8"))
+
+
 def fetch(url, path):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=300) as r, open(path, "wb") as f:
-        f.write(r.read())
-    if os.path.getsize(path) == 0:
+    body = http_get(url)
+    if not body:
         fail("downloaded an empty file from %s" % url)
+    with open(path, "wb") as f:
+        f.write(body)
     return path
 
 
@@ -76,13 +134,360 @@ def strip_ext(url):
 
 
 def scene_kind(url):
-    """'image', 'video', or None when the URL extension does not say."""
+    """'image', 'video', or None when the extension does not say."""
     base = strip_ext(url)
     if base.endswith(IMAGE_EXT):
         return "image"
     if base.endswith(VIDEO_EXT):
         return "video"
     return None
+
+
+def image_size(path):
+    out = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path]).decode().strip()
+    w, h = out.split("x")[:2]
+    return int(w), int(h)
+
+
+def cached_path(url):
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    ext = os.path.splitext(strip_ext(url))[1] or ".img"
+    return os.path.join(CACHE_DIR, hashlib.sha1(url.encode("utf-8")).hexdigest()[:16] + ext)
+
+
+def download_asset(url, min_side=SCENE_MIN_SIDE):
+    """Download an image once, then reuse the cached copy. Returns (path, size)."""
+    path = cached_path(url)
+    if not os.path.exists(path) or os.path.getsize(path) < 1024:
+        body = http_get(url)
+        if len(body) < 1024:
+            raise RuntimeError("only %d bytes from %s" % (len(body), url))
+        with open(path, "wb") as f:
+            f.write(body)
+    try:
+        size = image_size(path)
+    except (subprocess.CalledProcessError, ValueError, OSError):
+        if os.path.exists(path):
+            os.remove(path)
+        raise RuntimeError("not a decodable image: %s" % url)
+    if max(size) < min_side:
+        os.remove(path)
+        raise RuntimeError("only %dx%d, under the %dpx minimum: %s"
+                           % (size[0], size[1], min_side, url))
+    if max(size) / float(min(size)) > MAX_ASPECT:
+        os.remove(path)
+        raise RuntimeError("aspect %dx%d is too extreme to crop to 9:16: %s"
+                           % (size[0], size[1], url))
+    return path, size
+
+
+# ---------------------------------------------------------------- scene sources
+#
+# Wikimedia upload.wikimedia.org is unusable from here (403 to every full-size and
+# thumbnail URL), the Met API answers 410, and Openverse answers 429. These two
+# keyless APIs do work, and both serve only content we are free to reuse:
+#   cma  Cleveland Museum of Art Open Access, filtered to share_license_status CC0
+#        (public domain dedication, no attribution required, 3400px derivatives)
+#   loc  Library of Congress Prints and Photographs, filtered to records whose
+#        rights say "no known restrictions on publication" or "public domain"
+# Each candidate carries its credit line so the render can write them down.
+
+CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
+LOC_API = "https://www.loc.gov/photos/"
+
+PREFERRED_TYPES = {"painting", "print", "manuscript", "photograph", "drawing",
+                   "book", "miniature", "drawing and watercolor"}
+OBJECT_TYPES = {"vessels", "vessel", "ceramic", "textile", "tools and equipment",
+                "funerary equipment", "jewelry", "metalwork", "miscellaneous",
+                "embroidery", "lace", "bound volume", "costume and accessories",
+                "architectural fragment", "arms and armor"}
+MAX_ASPECT = 3.2          # reject strips and panoramas: the frame crops hard
+
+
+def cma_creator(record):
+    for c in record.get("creators") or []:
+        if c.get("description"):
+            return c["description"].strip()
+    return ""
+
+
+def cma_candidates(term, limit=10):
+    query = urllib.parse.urlencode({"q": term, "has_image": 1, "cc0": 1, "limit": limit})
+    data = http_json(CMA_API + "?" + query)
+    time.sleep(SEARCH_PAUSE)
+    out = []
+    for a in data.get("data") or []:
+        if (a.get("share_license_status") or "") != "CC0":
+            continue
+        images = a.get("images") or {}
+        pick = images.get("print") or images.get("web") or {}
+        url = pick.get("url")
+        if not url:
+            continue
+        out.append({
+            "provider": "cma",
+            "id": "cma:%s" % a.get("id"),
+            "title": (a.get("title") or "").strip(),
+            "kind": (a.get("type") or "").strip(),
+            "artist": cma_creator(a),
+            "date": (a.get("creation_date") or "").strip(),
+            "url": url,
+            "page": a.get("url") or "",
+            "license": "CC0 1.0 public domain dedication",
+            "credit": "Cleveland Museum of Art Open Access",
+            "width": int(pick.get("width") or 0),
+            "height": int(pick.get("height") or 0),
+        })
+    return out
+
+
+def loc_image(record):
+    """The largest derivative LOC lists for a record, without its #h=&w= suffix."""
+    urls = [str(u).split("#")[0] for u in (record.get("image_url") or [])]
+    for suffix in ("v.jpg", "r.jpg", "t.gif"):
+        for u in urls:
+            if u.lower().endswith(suffix):
+                return u
+    return urls[-1] if urls else ""
+
+
+def loc_candidates(term, limit=10):
+    query = urllib.parse.urlencode({"q": term, "fo": "json", "c": limit})
+    data = http_json(LOC_API + "?" + query)
+    time.sleep(SEARCH_PAUSE)
+    out = []
+    for r in data.get("results") or []:
+        if r.get("access_restricted"):
+            continue
+        url = loc_image(r)
+        if not url:
+            continue
+        item = r.get("item") or {}
+        formats = r.get("original_format") or []
+        out.append({
+            "provider": "loc",
+            "id": "loc:%s" % (r.get("id") or url),
+            "title": (r.get("title") or "").strip(),
+            "kind": (formats[0] if formats else "").lower(),
+            "artist": ", ".join(item.get("contributors") or [])[:120],
+            "date": (r.get("date") or "").strip(),
+            "url": url,
+            "page": (r.get("id") or "").strip(),
+            "license": "Library of Congress: no known restrictions on publication",
+            "credit": "Library of Congress, Prints and Photographs Division",
+            "width": 0,
+            "height": 0,
+            # what the record is actually about, for the relevance check
+            "subjects": " ".join(str(x) for x in (r.get("subject") or [])).lower(),
+            "collection": " ".join(str(x) for x in (r.get("partof") or [])).lower(),
+            # rights are confirmed per item before use, see candidate_ok
+            "rights": (item.get("rights_advisory") or item.get("rights_information")
+                       or r.get("rights_advisory") or ""),
+            "item": (r.get("id") or ""),
+        })
+    return out
+
+
+SEARCH_SOURCES = (cma_candidates, loc_candidates)
+
+LOC_RIGHTS_CACHE = {}
+RIGHTS_OK = re.compile(r"no known restrictions|public domain", re.I)
+
+
+def loc_item_rights(item_url):
+    """The item record's own rights line, fetched once per item."""
+    if item_url in LOC_RIGHTS_CACHE:
+        return LOC_RIGHTS_CACHE[item_url]
+    rights = ""
+    try:
+        data = http_json(item_url.rstrip("/") + "?fo=json")
+        time.sleep(SEARCH_PAUSE)
+        item = data.get("item") or {}
+        rights = item.get("rights_advisory") or item.get("rights_information") or ""
+    except Exception as e:
+        note("could not read rights for %s: %s" % (item_url, e))
+    LOC_RIGHTS_CACHE[item_url] = rights
+    return rights
+
+
+def candidate_ok(c):
+    """Only reuse what the source itself clears: CC0, or no known restrictions."""
+    if c["provider"] == "cma":
+        return True                     # the search was already filtered to CC0
+    if c["provider"] == "loc":
+        rights = c.get("rights") or loc_item_rights(c.get("item") or "")
+        c["rights"] = rights
+        return bool(rights and RIGHTS_OK.search(rights))
+    return True
+
+
+def word_hit(word, text):
+    """Loose word match, so egypt hits egyptian and bedouin hits bedouins."""
+    if word in text:
+        return True
+    return len(word) >= 5 and word[:5] in text
+
+
+def rank_candidates(cands, term):
+    """Rank a pool from every source together.
+
+    A record is judged on its title and, where the source gives them, on the
+    subjects its curators assigned: a Library of Congress photo titled "The
+    Egyptian temple" is a cave in Kentucky, and only the subjects say so.
+    """
+    words = [w for w in re.findall(r"\w+", term.lower()) if len(w) > 2]
+    total = max(1, len(cands))
+    scored = []
+    for i, c in enumerate(cands):
+        title = (c["title"] or "").lower()
+        subject = ((c.get("subjects") or "") + " " + (c.get("collection") or "")).strip()
+        title_hits = sum(1 for w in words if word_hit(w, title))
+        subject_hits = sum(1 for w in words if word_hit(w, subject)) if subject else 0
+        if subject and not subject_hits and not title_hits:
+            continue                    # nothing in the record is about what we asked for
+        if subject and not subject_hits and c["provider"] == "loc":
+            continue                    # the title promises it, the record does not
+        matched = max(title_hits, subject_hits)
+        kind = (c["kind"] or "").lower()
+        s = 1.0 * (1.0 - i / float(total))          # the source's own relevance order
+        s += 1.5 * matched / max(1, len(words))
+        if title_hits and subject_hits:
+            s += 0.5
+        if kind in PREFERRED_TYPES:
+            s += 1.0
+        if kind in OBJECT_TYPES:
+            s -= 0.5
+        if max(c["width"], c["height"]) >= 1500:
+            s += 0.5
+        scored.append((s, c))
+    scored.sort(key=lambda t: t[0], reverse=True)
+    return [c for _, c in scored]
+
+
+def title_key(c):
+    return re.sub(r"[^\w ]", "", (c["title"] or "").lower())
+
+
+def search_scene(terms, used, used_titles, idx, min_side):
+    """Resolve one scene: pool every source for a phrase, then take the best image.
+
+    Phrases are tried in the order the payload lists them, so a caller can put the
+    most specific one first and let the resolver fall back.
+    """
+    problems = []
+    for term in terms:
+        pool = []
+        for source in SEARCH_SOURCES:
+            try:
+                pool.extend(source(term))
+            except Exception as e:
+                problems.append("%s/%r: %s" % (source.__name__, term, e))
+                note("scene %d: %s search for %r failed: %s" % (idx + 1, source.__name__, term, e))
+        for c in rank_candidates(pool, term):
+            if c["id"] in used or title_key(c) in used_titles:
+                continue
+            if not candidate_ok(c):
+                problems.append("%s: rights not clear (%s)" % (c["id"], (c.get("rights") or "")[:60]))
+                continue
+            try:
+                path, size = download_asset(c["url"], min_side)
+            except Exception as e:
+                problems.append("%s: %s" % (c["id"], e))
+                continue
+            used.add(c["id"])
+            used_titles.add(title_key(c))
+            c["width"], c["height"] = size
+            note("scene %d: %s (%s, %s) %dx%d" % (idx + 1, c["title"], c["provider"],
+                                                   c["license"], size[0], size[1]))
+            return path, c
+    fail("no usable image for scene %d from terms %r; tried: %s"
+         % (idx + 1, terms, "; ".join(problems[-6:]) or "nothing"))
+
+
+def scene_specs(data):
+    """Normalize scenes / scene_terms / topic into one spec per scene."""
+    raw = data.get("scenes") or data.get("scene_terms")
+    if raw is None and data.get("topic"):
+        count = int(data.get("scene_count") or 0)
+        if count < 1:
+            fail("a topic needs scene_count (how many scenes to fill)")
+        raw = [data["topic"]] * count
+    if not isinstance(raw, list) or not raw:
+        fail("scenes must be a non-empty list of URLs, files or search phrases")
+    specs = [s for s in raw if (s if isinstance(s, (dict, list)) else str(s).strip())]
+    if not specs:
+        fail("scenes list has no usable entries")
+    return specs
+
+
+def resolve_scenes(data):
+    """Turn every scene spec into a local file: [{path, kind, credit}]"""
+    used, used_titles, assets = set(), set(), []
+    for idx, spec in enumerate(scene_specs(data)):
+        min_side = SCENE_MIN_SIDE
+        if isinstance(spec, dict):
+            min_side = int(spec.get("min_side") or SCENE_MIN_SIDE)
+            terms = spec.get("terms") or spec.get("query") or spec.get("q") or []
+            if isinstance(terms, str):
+                terms = [terms]
+            terms = [str(t).strip() for t in terms if str(t).strip()]
+            if not terms:
+                fail("scene %d is a dict with no terms" % (idx + 1))
+            path, credit = search_scene(terms, used, used_titles, idx, min_side)
+            assets.append({"path": path, "kind": "image", "credit": credit})
+            continue
+
+        if isinstance(spec, list):
+            terms = [str(t).strip() for t in spec if str(t).strip()]
+            if not terms:
+                fail("scene %d is an empty list of terms" % (idx + 1))
+            path, credit = search_scene(terms, used, used_titles, idx, min_side)
+            assets.append({"path": path, "kind": "image", "credit": credit})
+            continue
+
+        text = str(spec).strip()
+        if re.match(r"^https?://", text, re.I):
+            kind = scene_kind(text)
+            if kind == "video":
+                path = fetch(text, "scene%d%s" % (idx, os.path.splitext(strip_ext(text))[1] or ".mp4"))
+                size = None
+            else:
+                path, size = download_asset(text, min_side)
+                kind = "image"
+            note("scene %d: %s" % (idx + 1, text))
+            assets.append({"path": path, "kind": kind, "credit": {
+                "provider": "url", "title": text, "artist": "", "date": "",
+                "url": text, "page": text, "license": "supplied in the payload, licence unchecked",
+                "credit": "payload URL", "width": (size or (0, 0))[0], "height": (size or (0, 0))[1]}})
+        elif os.path.exists(text):
+            kind = scene_kind(text) or "image"
+            note("scene %d: local file %s" % (idx + 1, text))
+            assets.append({"path": text, "kind": kind, "credit": {
+                "provider": "file", "title": os.path.basename(text), "artist": "", "date": "",
+                "url": text, "page": text, "license": "supplied in the payload, licence unchecked",
+                "credit": "local file", "width": 0, "height": 0}})
+        else:
+            path, credit = search_scene([text], used, used_titles, idx, min_side)
+            assets.append({"path": path, "kind": "image", "credit": credit})
+    return assets
+
+
+def write_credits(assets):
+    lines = []
+    for i, a in enumerate(assets, 1):
+        c = a["credit"]
+        bits = [x for x in (c.get("artist"), c.get("date")) if x]
+        lines.append("%d. %s%s. %s. %s. %s" % (
+            i, c.get("title") or c.get("path") or "scene %d" % i,
+            (" - " + ", ".join(bits)) if bits else "",
+            c.get("license") or "", c.get("credit") or "", c.get("page") or ""))
+    with open("CREDITS.txt", "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    with open("credits.json", "w", encoding="utf-8") as f:
+        json.dump([a["credit"] for a in assets], f, ensure_ascii=False, indent=2)
+    note("scene credits: %d written to CREDITS.txt" % len(lines))
 
 
 # ---------------------------------------------------------------- payload
@@ -118,16 +523,14 @@ def load_payload():
     if not sentences:
         fail("script is empty; nothing to narrate")
 
-    scenes = data.get("scenes")
-    if not isinstance(scenes, list) or not scenes:
-        fail("scenes must be a non-empty list of image or video URLs")
-    scenes = [str(s).strip() for s in scenes if str(s).strip()]
-    if not scenes:
-        fail("scenes list has no usable URLs")
+    specs = scene_specs(data)
+    if len(specs) > len(sentences):
+        note("WARNING: %d scenes for %d sentences; scene cuts will not all land on a sentence"
+             % (len(specs), len(sentences)))
 
     data["title"] = title
     data["sentences"] = sentences
-    data["scenes"] = scenes
+    data["scenes"] = specs
     return data
 
 
@@ -375,14 +778,12 @@ SCENE_VF = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
             "setsar=1,fps=%d,drawbox=color=black@0.45:t=fill") % (W, H, W, H, FPS)
 
 
-def build_scene(url, idx, secs, out):
-    src = fetch(url, "scene%d%s" % (idx, os.path.splitext(strip_ext(url))[1] or ".bin"))
-    kind = scene_kind(url)
+def build_scene(src, kind, idx, secs, out):
     if kind is None:
         try:
             streams = probe_streams(src)
         except subprocess.CalledProcessError:
-            fail("scene %d is not a usable image or video: %s" % (idx + 1, url))
+            fail("scene %d is not a usable image or video: %s" % (idx + 1, src))
         kind = "image" if "video" not in streams else "video"
 
     if kind == "image":
@@ -410,8 +811,12 @@ def narrate_text(sentences):
 
 def render_story(data):
     sentences = data["sentences"]
-    scenes = data["scenes"]
     text = narrate_text(sentences)
+
+    note("resolving %d scene(s)" % len(data["scenes"]))
+    assets = resolve_scenes(data)
+    write_credits(assets)
+    scenes = [a["path"] for a in assets]
 
     note("narrating %d sentence(s) with %s at %s" % (len(sentences), VOICE, RATE))
     words = synthesize(text, "narration.mp3")
@@ -431,7 +836,7 @@ def render_story(data):
 
     parts = []
     for k, (_, secs) in enumerate(intervals):
-        parts.append(build_scene(scenes[k], k, secs, "p%d.mp4" % k))
+        parts.append(build_scene(assets[k]["path"], assets[k]["kind"], k, secs, "p%d.mp4" % k))
     with open("list.txt", "w") as f:
         for k in range(len(parts)):
             f.write("file 'p%d.mp4'\n" % k)

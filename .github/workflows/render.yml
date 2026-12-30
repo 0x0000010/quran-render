@@ -6,6 +6,10 @@ on:
         required: true
       payload:
         required: true
+      verify_only:
+        description: "Render only: keep the mp4 as an artifact, do not upload to YouTube or publish a release"
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -37,6 +41,7 @@ jobs:
         env:
           PAYLOAD: ${{ inputs.payload }}
       - id: upload
+        if: ${{ !inputs.verify_only }}
         run: |
           python3 upload.py
           echo "url=$(cat video_url.txt)" >> "$GITHUB_OUTPUT"
@@ -45,7 +50,16 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-      - run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "${{ steps.upload.outputs.url }}"
+      - if: ${{ inputs.verify_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ inputs.job }}
+          path: |
+            short.mp4
+            CREDITS.txt
+            credits.json
+      - if: ${{ !inputs.verify_only }}
+        run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "${{ steps.upload.outputs.url }}"
         env:
           JOB: ${{ inputs.job }}
           GH_TOKEN: ${{ github.token }}
