@@ -277,6 +277,24 @@ def build_passage(segments, start_index, end_index=None, workdir="."):
 
 # ---------------------------------------------------------------- render
 
+def background_path(url):
+    """A local file, a downloaded URL, or the bundled fallback."""
+    try:
+        if not url:
+            raise ValueError("no background in payload")
+        if os.path.exists(url):
+            return url
+        fetch(url, "bg.mp4")
+        return "bg.mp4"
+    except Exception as exc:
+        # The pipeline must not stop dead because a stock-footage lookup failed.
+        fallback = os.path.join("assets", "bg-ocean.mp4")
+        if not os.path.exists(fallback):
+            raise SystemExit("no background video: %s" % exc)
+        print("background unavailable (%s); using %s" % (exc, fallback))
+        return fallback
+
+
 def build_short(data):
     segments = data.get("segments") or []
     if not segments:
@@ -347,22 +365,7 @@ def build_short(data):
             f.write("file '%s'\n" % os.path.abspath(seg["path"]))
 
     # ---- background
-    bg_url = picked[0].get("video") or data.get("background")
-    bg = "bg.mp4"
-    try:
-        if not bg_url:
-            raise ValueError("no background in payload")
-        if os.path.exists(bg_url):
-            bg = bg_url
-        else:
-            fetch(bg_url, bg)
-    except Exception as exc:
-        # The pipeline must not stop dead because a stock-footage lookup failed.
-        fallback = os.path.join("assets", "bg-ocean.mp4")
-        if not os.path.exists(fallback):
-            raise SystemExit("no background video: %s" % exc)
-        print("background unavailable (%s); using %s" % (exc, fallback))
-        bg = fallback
+    bg = background_path(picked[0].get("video") or data.get("background"))
 
     vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=30,"
           "drawbox=color=black@0.42:t=fill,vignette=PI/4.6,ass=short.ass:fontsdir=fonts") % (W, H, W, H)
@@ -422,7 +425,7 @@ def render_compilation(data):
     segs = data["segments"]
     if not segs:
         raise SystemExit("compilation needs at least one segment")
-    bg = fetch(data["background"], "bg.mp4")
+    bg = background_path(data.get("background"))
     blocks = []
     t = 0.0
     for i, s in enumerate(segs):
@@ -435,7 +438,8 @@ def render_compilation(data):
     with open("long.ass", "w", encoding="utf-8") as f:
         f.write(HEADER)
         for b in blocks:
-            f.write(dialogue(b["start"], b["end"], b["ar"], 96, 540, 920))
+            fs, lines = fit(b["ar"], [190, 175, 160, 148, 136, 124, 112, 100], 900, 700, 5)
+            f.write(dialogue(b["start"], b["end"], lines, fs, 540, 900))
     with open("alist.txt", "w") as f:
         for i in range(len(segs)):
             f.write("file 'a%d.mp3'\n" % i)
@@ -456,7 +460,7 @@ def render_compilation(data):
     with open("video_meta.json", "w", encoding="utf-8") as f:
         json.dump({"kind": "compilation",
                    "title": ("سورة %s كاملة" % name).strip(),
-                   "description": "سورة %s كاملة\nالنص والتلاوة: AlQuran Cloud API\nالخلفية المرئية: Pixabay" % name,
+                   "description": "سورة %s كاملة\nالنص والتلاوة: AlQuran Cloud API\nالخلفية المرئية: %s" % (name, data.get("credit") or "Pixabay"),
                    "tags": "القرآن الكريم,تلاوة,قرآن,%s,Quran" % name,
                    "surah": data.get("surah"),
                    "seconds": round(total, 2)}, f, ensure_ascii=False, indent=1)

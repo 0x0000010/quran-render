@@ -1,5 +1,7 @@
 name: render
 on:
+  schedule:
+    - cron: '0 17 * * 5'
   workflow_dispatch:
     inputs:
       job:
@@ -30,7 +32,13 @@ jobs:
           curl -fsSL -o fonts/Amiri-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
           curl -fsSL -o fonts/Oswald.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
           curl -fsSL -o fonts/Tajawal-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Bold.ttf
+      - name: weekly compilation payload
+        if: ${{ github.event_name == 'schedule' }}
+        run: python3 weekly.py > payload.json
       - run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            export PAYLOAD="$(cat payload.json)"
+          fi
           MODE=$(python3 -c "import json,os;print(json.loads(os.environ['PAYLOAD']).get('mode',''))")
           echo "payload mode: $MODE"
           if [ "$MODE" = "story" ]; then
@@ -58,7 +66,9 @@ jobs:
             short.mp4
             video_meta.json
       - if: ${{ !inputs.verify_only }}
-        run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "${{ steps.upload.outputs.url }}"
+        run: |
+          TAG="${JOB:-weekly-$(date -u +%Y%m%d)}"
+          gh release create "short-$TAG" short.mp4 --title "short-$TAG" --notes "${{ steps.upload.outputs.url }}"
         env:
           JOB: ${{ inputs.job }}
           GH_TOKEN: ${{ github.token }}

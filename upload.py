@@ -3,7 +3,7 @@ import json, os, urllib.request, urllib.parse
 CLIENT_ID = os.environ["YT_CLIENT_ID"]
 CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"]
 REFRESH = os.environ["YT_REFRESH_TOKEN"]
-PAYLOAD = json.loads(os.environ["PAYLOAD"])
+PAYLOAD = json.loads(os.environ.get("PAYLOAD") or "{}")
 
 def post_json(url, data, headers):
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
