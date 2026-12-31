@@ -192,7 +192,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: AR,Amiri,120,&H00FFFFFF,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,1,3,2,5,60,60,60,-1
 Style: LBL,Amiri,52,&H00A0D9F0,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,1,2,1,5,60,60,60,-1
-Style: BRAND,Oswald,38,&H45FFFFFF,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,3,0,1,0,1,5,0,0,0,1
+Style: BRAND,Amiri,38,&H45FFFFFF,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,3,0,1,0,1,5,0,0,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -213,7 +213,10 @@ def surah_name(number):
 
 
 def surah_number_from_title(title):
-    name = plain(title).replace("كاملة", "").replace("سورة", "").strip()
+    text = plain(title)
+    text = re.sub(r"#\S+", " ", text)
+    text = text.split("|")[-1]
+    name = text.replace("كاملة", "").replace("سورة", "").strip()
     if not name:
         return None
     try:
@@ -331,7 +334,8 @@ def build_short(data):
     brand = clean(data.get("brand") or "")
     if not brand or re.fullmatch(r"[A-Za-z0-9 .|_-]+", brand):
         brand = "أحمد · قرآن"
-    cues.append(dialogue(0, total, brand, 76, 540, 1690, "BRAND"))
+    cues.append("Dialogue: 0,%s,%s,AR,,0,0,0,,{\\an5\\pos(540,1690)\\fs76\\alpha&H45&}%s\n"
+                % (ass_time(0), ass_time(total), brand))
 
     with open("short.ass", "w", encoding="utf-8") as f:
         f.write(HEADER)
