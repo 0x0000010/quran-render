@@ -1,7 +1,9 @@
 name: render
 on:
-  schedule:
-    - cron: '0 17 * * 5'
+  # The weekly compilation schedule is off until Ahmed settles which recitation
+  # the channel may monetise. Put it back when he does:
+  #   schedule:
+  #     - cron: '0 17 * * 5'
   workflow_dispatch:
     inputs:
       job:
