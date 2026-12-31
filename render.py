@@ -516,7 +516,7 @@ def render_compilation(data):
         "-movflags", "+faststart", "short.mp4")
 
     name = surah_name(data.get("surah")) or ""
-    reciter = RECITERS.get(str(data.get("reciter") or RECITER_DEFAULT), "")
+    reciter = data.get("reciter_name") or RECITERS.get(str(data.get("reciter") or RECITER_DEFAULT), "")
     label = ("سورة " + name).strip()
     subtitle = "تلاوة كاملة" + (" | " + reciter if reciter else "")
 
@@ -528,7 +528,7 @@ def render_compilation(data):
         print("thumbnail failed: %s" % exc)
 
     desc = [label, "تلاوة كاملة" + (" للقارئ " + reciter if reciter else ""),
-            "النص والتلاوة: AlQuran Cloud API",
+            "النص والتلاوة: " + (data.get("audio_source") or "AlQuran Cloud API"),
             "الخلفية المرئية: " + (data.get("credit") or "Pixabay"),
             "#قرآن #تلاوة #Quran"]
     with open("video_meta.json", "w", encoding="utf-8") as f:

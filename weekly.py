@@ -10,11 +10,15 @@ import json
 import urllib.request
 
 SURAHS = [36, 55, 67, 50, 19, 20, 29, 32, 44, 68, 78, 83]
-RECITER = "ar.alafasy"
+
+# reciter.json is the single switch for the recitation the compilation uses.
+with open("reciter.json", encoding="utf-8") as _f:
+    RECITER = json.load(_f)
+EDITION = RECITER["edition"]
 
 
 def editions(surah):
-    url = "https://api.alquran.cloud/v1/surah/%d/editions/%s,en.sahih" % (surah, RECITER)
+    url = "https://api.alquran.cloud/v1/surah/%d/editions/%s,en.sahih" % (surah, EDITION)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=120) as r:
         data = json.load(r)["data"]
