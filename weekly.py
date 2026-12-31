@@ -34,7 +34,11 @@ def main():
         "mode": "compilation",
         "brand": "AHMED QURAN",
         "surah": surah,
-        "background": "assets/bg-ocean.mp4",
+        "background": "assets/bg-ocean-wide.mp4",
+        "credit": "Wikimedia Commons",
+        "reciter": EDITION,
+        "reciter_name": RECITER.get("name", ""),
+        "audio_source": RECITER.get("source", ""),
         "segments": editions(surah),
     }
     print(json.dumps(payload, ensure_ascii=False))
