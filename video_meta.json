@@ -1,8 +1,9 @@
 {
  "kind": "compilation",
- "title": "سورة العصر كاملة",
- "description": "سورة العصر كاملة\nالنص والتلاوة: AlQuran Cloud API\nالخلفية المرئية: Pixabay",
- "tags": "القرآن الكريم,تلاوة,قرآن,العصر,Quran",
+ "title": "سورة العصر كاملة | مشاري العفاسي",
+ "description": "سورة العصر\nتلاوة كاملة للقارئ مشاري العفاسي\nالنص والتلاوة: AlQuran Cloud API\nالخلفية المرئية: Wikimedia Commons\n#قرآن #تلاوة #Quran",
+ "tags": "القرآن الكريم,تلاوة,قرآن,العصر,Quran,سورة العصر",
  "surah": 103,
+ "surah_name": "العصر",
  "seconds": 19.96
 }

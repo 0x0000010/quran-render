@@ -68,6 +68,8 @@ PICKS = {
     112: [1],
 }
 
+RECITER_DEFAULT = "ar.alafasy"
+
 RECITERS = {
     "ar.alafasy": "مشاري العفاسي",
     "ar.husary": "محمود خليل الحصري",
@@ -420,50 +422,124 @@ def write_meta(data, surah, picked, start, total):
     print("short: surah %s ayah %d-%d, %.1fs" % (surah, first, last, total))
 
 
+CW, CH = 1920, 1080
+
+HEADER_WIDE = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: AR,Amiri,120,&H00FFFFFF,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,1,3,2,5,80,80,80,-1
+Style: LBL,Amiri,54,&H00A0D9F0,&H00FFFFFF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,1,2,1,5,80,80,80,-1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def wide_dialogue(start, end, lines, fs, x, y, style="AR"):
+    body = "\\N".join(lines) if isinstance(lines, list) else clean(lines)
+    return "Dialogue: 0,%s,%s,%s,,0,0,0,,{\\an5\\pos(%d,%d)\\fs%d}%s\n" % (
+        ass_time(start), ass_time(end), style, x, y, fs, body)
+
+
+def thumbnail(frame, path, surah_label, subtitle):
+    """A 1280x720 cover: the surah name big over a darkened still."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont, ImageEnhance
+    except Exception as exc:
+        print("thumbnail skipped: %s" % exc)
+        return
+    img = Image.open(frame).convert("RGB").resize((1280, 720), Image.LANCZOS)
+    img = ImageEnhance.Brightness(img).enhance(0.45)
+    draw = ImageDraw.Draw(img)
+
+    def load(size):
+        return ImageFont.truetype(FONT_AR, size)
+
+    def place(text, size, y, fill):
+        font = load(size)
+        while size > 30 and draw.textlength(text, font=font) > 1060:
+            size -= 6
+            font = load(size)
+        draw.text((640, y), text, font=font, fill=fill, anchor="mm",
+                  stroke_width=4, stroke_fill=(0, 0, 0))
+
+    place(surah_label, 150, 265, (255, 255, 255))
+    place(subtitle, 66, 445, (240, 217, 160))
+    place("أحمد · قرآن", 44, 625, (200, 200, 200))
+    img.save(path, quality=90)
+    print("thumbnail: %s" % path)
+
+
 def render_compilation(data):
-    """The weekly long compilation: one full surah, unchanged layout."""
+    """The weekly long compilation: one full surah in 16:9, with a cover."""
     segs = data["segments"]
     if not segs:
         raise SystemExit("compilation needs at least one segment")
     bg = background_path(data.get("background"))
-    blocks = []
-    t = 0.0
-    for i, s in enumerate(segs):
-        audio = fetch(s["audio"], "a%d.mp3" % i)
+
+    blocks, t = [], 0.0
+    for i, seg in enumerate(segs):
+        audio = fetch(seg["audio"], "a%d.mp3" % i)
         d = duration(audio)
-        blocks.append({"start": t, "end": t + d,
-                       "ar": clean(s["arabic"]), "en": clean(s["english"]).upper()})
+        blocks.append({"start": t, "end": t + d, "ar": clean(seg["arabic"])})
         t += d
     total = t
-    with open("long.ass", "w", encoding="utf-8") as f:
-        f.write(HEADER)
+
+    with open("compilation.ass", "w", encoding="utf-8") as f:
+        f.write(HEADER_WIDE)
         for b in blocks:
-            fs, lines = fit(b["ar"], [190, 175, 160, 148, 136, 124, 112, 100], 900, 700, 5)
-            f.write(dialogue(b["start"], b["end"], lines, fs, 540, 900))
+            fs, lines = fit(b["ar"], [300, 270, 240, 215, 195, 175, 155, 140, 125, 110], 1600, 620, 4)
+            f.write(wide_dialogue(b["start"], b["end"], lines, fs, 960, 545))
+        name = surah_name(data.get("surah")) or ""
+        if name:
+            f.write(wide_dialogue(0, total, "سورة " + name, 70, 960, 110, "LBL"))
+        f.write(wide_dialogue(0, total, "أحمد · قرآن", 58, 960, 990, "LBL"))
+
     with open("alist.txt", "w") as f:
         for i in range(len(segs)):
-            f.write("file 'a%d.mp3'\n" % i)
-    try:
-        run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "alist.txt",
-            "-c", "copy", "full.mp3")
-    except subprocess.CalledProcessError:
-        run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "alist.txt",
-            "-c:a", "libmp3lame", "-b:a", "128k", "full.mp3")
+            f.write("file '%s'\n" % os.path.abspath("a%d.mp3" % i))
+
     vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=30,"
-          "drawbox=color=black@0.55:t=fill,ass=long.ass:fontsdir=fonts") % (W, H, W, H)
-    run("ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", bg, "-i", "full.mp3",
-        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-t", str(total),
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+          "drawbox=color=black@0.52:t=fill,vignette=PI/4.8,"
+          "ass=compilation.ass:fontsdir=fonts") % (CW, CH, CW, CH)
+    run("ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", bg,
+        "-f", "concat", "-safe", "0", "-i", "alist.txt",
+        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-t", "%.2f" % total,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "160k",
         "-movflags", "+faststart", "short.mp4")
-    name = surah_name(data.get("surah")) or plain(data.get("title") or "")
+
+    name = surah_name(data.get("surah")) or ""
+    reciter = RECITERS.get(str(data.get("reciter") or RECITER_DEFAULT), "")
+    label = ("سورة " + name).strip()
+    subtitle = "تلاوة كاملة" + (" | " + reciter if reciter else "")
+
+    try:
+        run("ffmpeg", "-y", "-v", "error", "-ss", "2", "-i", bg,
+            "-frames:v", "1", "-vf", "scale=1280:720", "thumb_frame.png")
+        thumbnail("thumb_frame.png", "thumbnail.jpg", label, subtitle)
+    except Exception as exc:
+        print("thumbnail failed: %s" % exc)
+
+    desc = [label, "تلاوة كاملة" + (" للقارئ " + reciter if reciter else ""),
+            "النص والتلاوة: AlQuran Cloud API",
+            "الخلفية المرئية: " + (data.get("credit") or "Pixabay"),
+            "#قرآن #تلاوة #Quran"]
     with open("video_meta.json", "w", encoding="utf-8") as f:
         json.dump({"kind": "compilation",
-                   "title": ("سورة %s كاملة" % name).strip(),
-                   "description": "سورة %s كاملة\nالنص والتلاوة: AlQuran Cloud API\nالخلفية المرئية: %s" % (name, data.get("credit") or "Pixabay"),
-                   "tags": "القرآن الكريم,تلاوة,قرآن,%s,Quran" % name,
+                   "title": ("%s كاملة%s" % (label, (" | " + reciter) if reciter else ""))[:100],
+                   "description": "\n".join(desc),
+                   "tags": "القرآن الكريم,تلاوة,قرآن,%s,Quran,سورة %s" % (name, name),
                    "surah": data.get("surah"),
+                   "surah_name": name,
                    "seconds": round(total, 2)}, f, ensure_ascii=False, indent=1)
+    print("compilation: surah %s, %d ayat, %.1fs" % (data.get("surah"), len(segs), total))
 
 
 def main():

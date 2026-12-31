@@ -1,3 +1,3 @@
-file 'a0.mp3'
-file 'a1.mp3'
-file 'a2.mp3'
+file '/workspace/quran-render/a0.mp3'
+file '/workspace/quran-render/a1.mp3'
+file '/workspace/quran-render/a2.mp3'

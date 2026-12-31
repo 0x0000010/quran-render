@@ -31,11 +31,25 @@ try:
 except Exception:
     pass
 
+# Every Short points at the newest compilation once one exists.
+try:
+    with open("latest_compilation.txt", encoding="utf-8") as f:
+        compilation = f.read().strip()
+except Exception:
+    compilation = ""
+
 title = meta_file.get("title") or PAYLOAD.get("title") or "Quran"
 description = meta_file.get("description") or PAYLOAD.get("description") or ""
 tags = meta_file.get("tags") or PAYLOAD.get("tags") or ""
 if meta_file.get("kind") == "short":
     title = title.replace("كاملة", "").replace("  ", " ").strip(" |")
+    if compilation:
+        lines = [l for l in description.split("\n") if l.strip()]
+        tags = [l for l in lines if l.strip().startswith("#")]
+        body = [l for l in lines if not l.strip().startswith("#")]
+        body.append("")
+        body.append("▶ التلاوة الكاملة: " + compilation)
+        description = "\n".join(body + tags)
 
 meta = {
     "snippet": {
@@ -77,5 +91,24 @@ with urllib.request.urlopen(req, timeout=1800) as r:
 vid = res["id"]
 url = "https://youtu.be/" + vid
 print("uploaded:", url)
+
+# 4. cover image, when the render made one
+if os.path.exists("thumbnail.jpg"):
+    try:
+        with open("thumbnail.jpg", "rb") as f:
+            img = f.read()
+        req = urllib.request.Request(
+            "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=" + vid,
+            data=img,
+            headers={"Authorization": "Bearer " + access,
+                     "Content-Type": "image/jpeg",
+                     "Content-Length": str(len(img))},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=180) as r:
+            r.read()
+        print("thumbnail set")
+    except Exception as exc:
+        print("thumbnail not set:", exc)
 with open("video_url.txt", "w") as f:
     f.write(url + "\n")
