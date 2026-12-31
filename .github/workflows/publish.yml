@@ -1,0 +1,98 @@
+name: publish
+
+# One story in, one published video out. The story bank (stories.json) holds the
+# scripts; this workflow only picks the next ready one, renders and uploads it.
+#
+# The schedule stays inert until the repo variable PUBLISH_ENABLED is set to
+# "true". Until then only a manual dispatch runs, which is how the first videos
+# are checked before the channel starts publishing on its own.
+on:
+  workflow_dispatch:
+    inputs:
+      format:
+        description: "short or long"
+        type: choice
+        options: [short, long]
+        default: short
+      story_id:
+        description: "specific story id (optional)"
+        required: false
+      privacy:
+        description: "public or unlisted"
+        default: public
+  schedule:
+    - cron: '30 16 * * *'   # daily Short, 18:30 Cairo
+    - cron: '30 15 * * 5'   # weekly long-form, Friday 17:30 Cairo
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ffmpeg
+        run: |
+          for i in 1 2 3; do
+            sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update \
+              && sudo timeout 240 apt-get install -y --no-install-recommends ffmpeg && exit 0
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+
+      - run: python3 -m pip install --quiet --break-system-packages edge-tts pillow || python3 -m pip install --quiet edge-tts pillow
+
+      - name: fonts
+        run: |
+          mkdir -p fonts
+          curl -fsSL -o fonts/Amiri-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
+          curl -fsSL -o fonts/Tajawal-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Bold.ttf
+          curl -fsSL -o fonts/Tajawal-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Regular.ttf
+
+      - name: pick the next story
+        id: pick
+        run: |
+          FORMAT="${{ github.event.inputs.format }}"
+          if [ "$FORMAT" = "" ]; then
+            # a Friday run publishes the long-form, any other day the Short
+            if [ "$(date -u +%u)" = "5" ]; then FORMAT=long; else FORMAT=short; fi
+          fi
+          echo "format=$FORMAT" >> "$GITHUB_OUTPUT"
+
+      - name: render and publish
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ github.event.inputs.privacy || 'public' }}
+        run: |
+          python3 pipeline.py --format "${{ steps.pick.outputs.format }}" \
+            ${{ github.event.inputs.story_id && format('--id {0}', github.event.inputs.story_id) || '' }}
+
+      - name: record what was published
+        if: always()
+        run: |
+          git config user.email "pipeline@users.noreply.github.com"
+          git config user.name "athar pipeline"
+          git add stories.json published.jsonl || true
+          git commit -m "publish: ${{ steps.pick.outputs.format }} $(date -u +%F)" || true
+          git push || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-${{ github.run_id }}
+          path: |
+            video.mp4
+            thumbnail.jpg
+            video_meta.json
+            CREDITS.txt
+          if-no-files-found: ignore

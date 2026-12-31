@@ -1,12 +1,16 @@
-"""Story mode: vertical faceless Short from Arabic narration + scene backgrounds.
+"""Story mode: one narrated history video, vertical Short or 16:9 documentary.
 
 Input: PAYLOAD env var (JSON) with
-  mode        "story"
-  title       video title (also used by upload.py)
-  description video description (upload.py)
+  format      "short" (1080x1920, 45-60s) or "long" (1920x1080, 8-15 min)
+  title       video title (also what upload.py publishes)
+  card_title  what the opening title card shows (defaults to title)
+  kicker      small label above the card, e.g. "التاريخ الإسلامي"
+  brand       the small standing mark at the bottom of the frame
+  description video description (upload.py appends credits and the disclosure)
   tags        comma separated tags (upload.py)
+  hashtags    list of hashtags for the end of the description
   script      Arabic narration, either a string or a list of sentences
-  scenes      list of scene sources, one per beat. Each entry is one of:
+  scenes      list of scene sources, one per cut. Each entry is one of:
                 "https://..."            image or video URL, downloaded as-is
                 "/path/to/pic.jpg"      a local image or video file
                 "egyptian pharaoh"      a search phrase, resolved to a public-domain image
@@ -22,13 +26,15 @@ Library of Congress Prints and Photographs API (no known restrictions) second.
 Pictures are cached under scene_cache/ and their credits are written to
 CREDITS.txt and credits.json.
 
-Output: short.mp4 at the repo root, 1080x1920 30fps h264, narration only audio,
-word-timed burned-in Arabic captions.
+Output: video.mp4 at the repo root, 30fps h264 with narration-only audio,
+word-timed burned-in Arabic captions, a title card and a brand mark, plus
+thumbnail.jpg and video_meta.json.
 """
 
 import asyncio
 import hashlib
 import json
+import shutil
 import os
 import re
 import subprocess
@@ -39,18 +45,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-W, H = 1080, 1920
 FPS = 30
 VOICE = os.environ.get("STORY_VOICE", "ar-EG-ShakirNeural")   # STORY_VOICE overrides without a code change
-RATE = "+8%"
-
-CAPTION_Y = 1265          # lower-middle third, above the Shorts UI band
-CAPTION_FS = 80           # one size for every chunk, so captions do not jump
-CAPTION_MAX_WORDS = 4
-CAPTION_MAX_CHARS = 27    # per caption chunk, keeps the text inside the safe area
-
-IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
-VIDEO_EXT = (".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi")
+RATE = os.environ.get("STORY_RATE", "+8%")
 
 
 def fail(msg):
@@ -76,8 +73,7 @@ def probe_streams(path):
     out = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", path]
     ).decode()
-    return [s.strip() for s in out.splitlines() if s.strip()]
-
+    return [s.strip().strip(",") for s in out.splitlines() if s.strip().strip(",")]
 
 # ---------------------------------------------------------------- http
 
@@ -241,6 +237,43 @@ def cma_candidates(term, limit=10):
             "height": int(pick.get("height") or 0),
         })
     return out
+
+
+def cma_by_id(cid, dept=None):
+    """One specific Cleveland object, for scenes where the picture has to match
+    the period rather than whatever a keyword search returns first.
+
+    `dept` is a guard, not decoration: it refuses an object from another
+    collection, so an Islamic-history scene can never quietly end up showing a
+    pre-Columbian figurine because the title said "warrior".
+    """
+    data = http_json(CMA_API.rstrip("/") + "/" + str(cid))
+    time.sleep(SEARCH_PAUSE)
+    a = data.get("data") or {}
+    if (a.get("share_license_status") or "") != "CC0":
+        raise RuntimeError("cma %s is %s, not CC0" % (cid, a.get("share_license_status")))
+    got_dept = (a.get("department") or "")
+    if dept and dept.lower() not in got_dept.lower():
+        raise RuntimeError("cma %s is from %r, not %r" % (cid, got_dept, dept))
+    images = a.get("images") or {}
+    pick = images.get("print") or images.get("web") or {}
+    url = pick.get("url")
+    if not url:
+        raise RuntimeError("cma %s has no image" % cid)
+    return {
+        "provider": "cma",
+        "id": "cma:%s" % a.get("id"),
+        "title": (a.get("title") or "").strip(),
+        "kind": (a.get("type") or "").strip(),
+        "artist": cma_creator(a),
+        "date": (a.get("creation_date") or "").strip(),
+        "url": url,
+        "page": a.get("url") or "",
+        "license": "CC0 1.0 public domain dedication",
+        "credit": "Cleveland Museum of Art Open Access",
+        "width": int(pick.get("width") or 0),
+        "height": int(pick.get("height") or 0),
+    }
 
 
 def loc_image(record):
@@ -429,6 +462,24 @@ def resolve_scenes(data):
         min_side = SCENE_MIN_SIDE
         if isinstance(spec, dict):
             min_side = int(spec.get("min_side") or SCENE_MIN_SIDE)
+            cid = spec.get("cma") or spec.get("cma_id")
+            crop = spec.get("crop")
+            if cid:
+                try:
+                    c = cma_by_id(cid, spec.get("dept"))
+                    if c["id"] in used:
+                        raise RuntimeError("already used")
+                    path, size = download_asset(c["url"], min_side)
+                    used.add(c["id"])
+                    used_titles.add(title_key(c))
+                    c["width"], c["height"] = size
+                    note("scene %d: %s (%s, %s) %dx%d" % (idx + 1, c["title"], c["provider"],
+                                                          c["license"], size[0], size[1]))
+                    assets.append({"path": path, "kind": "image", "credit": c, "crop": crop})
+                    continue
+                except Exception as e:
+                    note("scene %d: curated cma %s unavailable (%s); falling back to search"
+                         % (idx + 1, cid, e))
             terms = spec.get("terms") or spec.get("query") or spec.get("q") or []
             if isinstance(terms, str):
                 terms = [terms]
@@ -491,19 +542,56 @@ def write_credits(assets):
 
 
 # ---------------------------------------------------------------- payload
+#
+# The canvas comes from the payload: "short" is the 9:16 daily Short, "long" is
+# the 16:9 documentary. Everything below reads CV instead of module constants so
+# one renderer serves both without a second copy of the scene logic.
+
+CANVASES = {
+    "short": {
+        "w": 1080, "h": 1920,
+        "caption_y": 1272, "caption_fs": 78, "caption_words": 4, "caption_chars": 27,
+        "caption_max_chars": 34,
+        "title_y": 556, "title_fs": 132, "title_max_w": 940,
+        "kicker_y": 400, "kicker_fs": 62,
+        "brand_y": 1808, "brand_fs": 40,
+        "dark": 0.36, "zoom": 0.0011,
+        "band_y": 336, "band_h": 330,
+    },
+    "long": {
+        "w": 1920, "h": 1080,
+        "caption_y": 946, "caption_fs": 56, "caption_words": 7, "caption_chars": 46,
+        "caption_max_chars": 58,
+        "title_y": 330, "title_fs": 92, "title_max_w": 1560,
+        "kicker_y": 196, "kicker_fs": 46,
+        "brand_y": 1032, "brand_fs": 34,
+        "dark": 0.46, "zoom": 0.0008,
+        "band_y": 118, "band_h": 330,
+    },
+}
+
+CV = dict(CANVASES["short"])
+FORMAT = "short"
+
+
+def set_canvas(fmt):
+    global CV, FORMAT
+    if fmt not in CANVASES:
+        fail("format must be one of %s, got %r" % (", ".join(CANVASES), fmt))
+    FORMAT = fmt
+    CV = dict(CANVASES[fmt])
+
 
 def load_payload():
     raw = os.environ.get("PAYLOAD")
     if not raw:
-        fail("PAYLOAD env var is empty; story mode needs the JSON payload")
+        fail("PAYLOAD env var is empty; a render needs the JSON payload")
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
         fail("PAYLOAD is not valid JSON: %s" % e)
 
-    mode = data.get("mode")
-    if mode != "story":
-        fail('mode must be "story", got %r' % (mode,))
+    set_canvas(data.get("format") or "short")
 
     title = (data.get("title") or "").strip()
     if not title:
@@ -544,15 +632,18 @@ def split_sentences(text):
 
 # ---------------------------------------------------------------- narration
 
-def synthesize(text, audio_path):
-    """Return word boundaries [(start, end, word)] in seconds, and write the mp3."""
+FALLBACK_VOICES = ("ar-EG-ShakirNeural", "ar-EG-SalmaNeural")
+
+
+def speak(text, audio_path, voice):
+    """One edge-tts request: write the mp3, return its word boundaries."""
     try:
         import edge_tts
     except ImportError:
         fail("edge-tts is not installed (pip install edge-tts)")
 
     async def go():
-        comm = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
+        comm = edge_tts.Communicate(text, voice, rate=RATE, boundary="WordBoundary")
         words = []
         with open(audio_path, "wb") as f:
             async for chunk in comm.stream():
@@ -564,22 +655,64 @@ def synthesize(text, audio_path):
                     words.append((start, end, chunk["text"]))
         return words
 
-    words, last = None, None
-    for attempt in range(1, 4):
-        try:
-            words = asyncio.run(go())
-            break
-        except Exception as e:  # transient service or network failures happen
-            last = e
-            note("edge-tts attempt %d/3 failed: %s" % (attempt, e))
-            time.sleep(5 * attempt)
-    if words is None:
-        fail("edge-tts failed after 3 attempts with voice %s: %s" % (VOICE, last))
+    words = asyncio.run(go())
     if not os.path.exists(audio_path) or os.path.getsize(audio_path) == 0:
-        fail("edge-tts produced no audio for voice %s" % VOICE)
+        raise RuntimeError("no audio for %r" % text[:40])
     if not words:
-        fail("edge-tts returned no WordBoundary events; captions cannot be word-timed")
+        raise RuntimeError("no word boundaries for %r" % text[:40])
     return words
+
+
+def synth_sentence(text, path, idx):
+    """Narrate one sentence, trying the primary voice, then the second, then again."""
+    voices = [VOICE] + [v for v in FALLBACK_VOICES if v != VOICE]
+    last = None
+    for voice in voices:
+        for attempt in range(1, 4):
+            try:
+                return speak(text, path, voice)
+            except Exception as e:      # the service drops connections under load
+                last = e
+                note("sentence %d on %s, attempt %d/3 failed: %s" % (idx + 1, voice, attempt, e))
+                time.sleep(3 * attempt)
+    fail("narration failed on sentence %d: %s" % (idx + 1, last))
+
+
+def synthesize(sentences, audio_path):
+    """Narrate sentence by sentence, join the clips, and return (words, starts).
+
+    One request per sentence is far more reliable than one long request, and it
+    hands back exact sentence starts, which is what the scene cuts and the
+    opening title card are timed against.
+    """
+    gap = 0.34 if FORMAT == "long" else 0.16
+    if not os.path.exists("silence.mp3"):
+        run("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+            "anullsrc=r=24000:cl=mono", "-t", "%.2f" % gap, "-q:a", "9", "silence.mp3")
+
+    words, starts, clips, offset = [], [], [], 0.0
+    for i, s in enumerate(sentences):
+        path = "s%d.mp3" % i
+        ws = synth_sentence(s, path, i)
+        d = duration(path)
+        starts.append(offset)
+        for (a, b, w) in ws:
+            words.append((a + offset, b + offset, w))
+        clips.append(path)
+        offset += d + gap
+        note("sentence %d/%d: %.2fs" % (i + 1, len(sentences), d))
+
+    with open("alist.txt", "w") as f:
+        for i, c in enumerate(clips):
+            f.write("file '%s'\n" % os.path.abspath(c))
+            if i + 1 < len(clips):
+                f.write("file '%s'\n" % os.path.abspath("silence.mp3"))
+    run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "alist.txt",
+        "-c:a", "libmp3lame", "-ar", "24000", "-ac", "1", "-q:a", "3", audio_path)
+    total = duration(audio_path)
+    if abs(total - (offset - gap)) > 1.5:
+        note("WARNING: joined narration is %.2fs, sentences summed to %.2fs" % (total, offset - gap))
+    return words, starts
 
 
 # ---------------------------------------------------------------- text utils
@@ -615,7 +748,8 @@ def sentence_index(t, starts):
 
 
 def chunk_words(words, starts=None):
-    """Group word boundaries into 2-4 word caption chunks, never across a sentence end."""
+    """Group word boundaries into short caption chunks, never across a sentence end."""
+    max_words, max_chars = CV["caption_words"], CV["caption_chars"]
     chunks, cur, cur_sent = [], [], None
     for w in words:
         sent = sentence_index(w[0], starts) if starts else 0
@@ -626,16 +760,15 @@ def chunk_words(words, starts=None):
         cur_sent = sent
         chars = len(" ".join(x[2] for x in cur))
         ends_sentence = bool(re.search(r"[.\u061f!?,]\s*$", w[2]))
-        if len(cur) >= CAPTION_MAX_WORDS or chars >= CAPTION_MAX_CHARS or (len(cur) >= 2 and ends_sentence):
+        if len(cur) >= max_words or chars >= max_chars or (len(cur) >= 2 and ends_sentence):
             chunks.append(cur)
             cur = []
     if cur:
-        if chunks and len(cur) == 1 and len(" ".join(x[2] for x in chunks[-1])) < CAPTION_MAX_CHARS:
+        if chunks and len(cur) == 1 and len(" ".join(x[2] for x in chunks[-1])) < max_chars:
             chunks[-1].extend(cur)
         else:
             chunks.append(cur)
     return fix_boundaries(chunks)
-
 
 
 # Words that must not start a caption: they bind to the word before them, so a
@@ -644,16 +777,16 @@ BINDING_PREFIX = {
     "ما", "لا", "لم", "لن", "إن", "ان", "أن", "قد", "لقد", "كان", "كانت", "و", "ف",
     "ثم", "لكن", "بل", "من", "في", "على", "إلى", "الى", "عن", "مع", "ولا", "اللي",
 }
-CAPTION_HARD_MAX_CHARS = 34
 
 
 def fix_boundaries(chunks):
     """Pull a caption that starts with a binding particle back into the one before it."""
+    hard = CV["caption_max_chars"]
     out = []
     for ch in chunks:
         if out and ch and ch[0][2].strip("،,.؟!") in BINDING_PREFIX:
             merged = out[-1] + ch
-            if len(" ".join(x[2] for x in merged)) <= CAPTION_HARD_MAX_CHARS:
+            if len(" ".join(x[2] for x in merged)) <= hard:
                 out[-1] = merged
                 continue
             if len(out[-1]) > 1:
@@ -662,23 +795,29 @@ def fix_boundaries(chunks):
     return out
 
 
-ASS_HEADER = """[Script Info]
+def ass_header():
+    w, h = CV["w"], CV["h"]
+    return """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: %d
+PlayResY: %d
 WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: CAP,Tajawal,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,7,2,5,80,80,0,-1
+Style: CAP,Tajawal,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,7,2,5,60,60,0,-1
+Style: TITLE,Amiri,%d,&H00FFFFFF,&H00FFFFFF,&H00202020,&H00202020,0,0,0,0,100,100,1,0,1,4,3,5,60,60,0,-1
+Style: KICK,Amiri,%d,&H0050C8E0,&H00FFFFFF,&H00202020,&H00202020,0,0,0,0,100,100,2,0,1,2,1,5,60,60,0,-1
+Style: BRAND,Tajawal,%d,&H55FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,1,0,1,1,1,5,0,0,0,-1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
+""" % (w, h, CV["caption_fs"], CV["title_fs"], CV["kicker_fs"], CV["brand_fs"])
 
 
-def write_captions(path, words, total, starts=None):
+def write_captions(path, words, total, starts=None, data=None):
+    """Captions, plus the opening title card and the standing brand line."""
     chunks = chunk_words(words, starts)
     shown = []
     for ch in chunks:
@@ -697,11 +836,33 @@ def write_captions(path, words, total, starts=None):
 
     if not shown:
         fail("no caption lines were produced from the word boundaries")
+
+    data = data or {}
+    title = ass_clean(data.get("card_title") or data.get("title") or "")
+    kicker = ass_clean(data.get("kicker") or "")
+    brand = ass_clean(data.get("brand") or "")
+    title_hold = float(data.get("title_seconds") or (3.2 if FORMAT == "short" else 5.0))
+
     with open(path, "w", encoding="utf-8") as f:
-        f.write(ASS_HEADER)
+        f.write(ass_header())
+        if title:
+            end = min(title_hold, max(1.5, total * 0.35))
+            f.write("Dialogue: 1,%s,%s,TITLE,,0,0,0,,{\\an5\\pos(%d,%d)\\fs%d\\fad(260,420)}%s\n"
+                    % (ass_time(0), ass_time(end), CV["w"] // 2, CV["title_y"],
+                       CV["title_fs"], title))
+        if kicker:
+            end = min(title_hold, max(1.5, total * 0.35))
+            f.write("Dialogue: 1,%s,%s,KICK,,0,0,0,,{\\an5\\pos(%d,%d)\\fs%d\\fad(260,420)}%s\n"
+                    % (ass_time(0), ass_time(end), CV["w"] // 2, CV["kicker_y"],
+                       CV["kicker_fs"], kicker))
         for start, end, text in shown:
             f.write("Dialogue: 0,%s,%s,CAP,,0,0,0,,{\\an5\\pos(%d,%d)\\fs%d}%s\n"
-                    % (ass_time(start), ass_time(end), W // 2, CAPTION_Y, CAPTION_FS, text))
+                    % (ass_time(start), ass_time(end), CV["w"] // 2, CV["caption_y"],
+                       CV["caption_fs"], text))
+        if brand:
+            f.write("Dialogue: 0,%s,%s,BRAND,,0,0,0,,{\\an5\\pos(%d,%d)\\fs%d}%s\n"
+                    % (ass_time(0), ass_time(total), CV["w"] // 2, CV["brand_y"],
+                       CV["brand_fs"], brand))
     note("captions: %d chunks from %d word boundaries" % (len(shown), len(words)))
 
 
@@ -740,9 +901,9 @@ def sentence_starts(sentences, words, total):
     return starts
 
 
-def scene_intervals(sentences, words, scenes, total):
+def scene_intervals(sentences, words, scenes, total, starts=None):
     """One interval per scene, cut at sentence starts where possible."""
-    starts = sentence_starts(sentences, words, total)
+    starts = starts or sentence_starts(sentences, words, total)
     n = len(scenes)
 
     if starts is None:
@@ -774,11 +935,29 @@ def scene_intervals(sentences, words, scenes, total):
 
 # ---------------------------------------------------------------- video
 
-SCENE_VF = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
-            "setsar=1,fps=%d,drawbox=color=black@0.45:t=fill") % (W, H, W, H, FPS)
+def scene_vf():
+    """Scale-crop to the canvas, then darken so the type always sits on tone."""
+    w, h = CV["w"], CV["h"]
+    return ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+            "setsar=1,drawbox=color=black@%.2f:t=fill") % (w, h, w, h, CV["dark"])
 
 
-def build_scene(src, kind, idx, secs, out):
+def crop_filter(crop):
+    """An optional window on the source, as fractions, before the frame is filled.
+
+    A manuscript folio carries its text panel top and bottom; without this the
+    9:16 crop keeps all of it and the painting ends up a band in the middle.
+    """
+    if not crop:
+        return ""
+    x0, y0, x1, y1 = [float(v) for v in crop]
+    return ("crop=iw*%.3f:ih*%.3f:iw*%.3f:ih*%.3f," % (x1 - x0, y1 - y0, x0, y0))
+
+
+def build_scene(src, kind, idx, secs, out, crop=None):
+    """A still drifts slowly inward; a video is looped and darkened the same way."""
+    w, h = CV["w"], CV["h"]
+    pre = crop_filter(crop)
     if kind is None:
         try:
             streams = probe_streams(src)
@@ -787,13 +966,21 @@ def build_scene(src, kind, idx, secs, out):
         kind = "image" if "video" not in streams else "video"
 
     if kind == "image":
+        # 1.4x oversample, then a slow zoom, so the still has motion without
+        # jitter and the crop always has pixels to spare.
+        big_w, big_h = int(w * 1.4) // 2 * 2, int(h * 1.4) // 2 * 2
+        zmax = 1.0 + min(0.16, CV["zoom"] * secs * 30)
+        vf = (pre + "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+              "zoompan=z='min(1+%f*in,%.3f)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+              ":d=1:s=%dx%d:fps=%d,setsar=1,drawbox=color=black@%.2f:t=fill"
+              % (big_w, big_h, big_w, big_h, CV["zoom"] / 30.0, zmax, w, h, FPS, CV["dark"]))
         run("ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS),
-            "-t", "%.3f" % secs, "-i", src, "-vf", SCENE_VF,
+            "-t", "%.3f" % secs, "-i", src, "-vf", vf,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-an", out)
     else:
         run("ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", src,
-            "-t", "%.3f" % secs, "-vf", SCENE_VF,
+            "-t", "%.3f" % secs, "-vf", pre + scene_vf(),
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-an", out)
     return out
@@ -809,68 +996,351 @@ def narrate_text(sentences):
     return " ".join(out)
 
 
+def resolve_cached(data):
+    """Scene resolution costs a handful of API calls; keep the answer for a retry."""
+    key = hashlib.sha1(json.dumps(data["scenes"], ensure_ascii=False, sort_keys=True)
+                       .encode("utf-8")).hexdigest()
+    if os.path.exists("scenes_resolved.json"):
+        try:
+            with open("scenes_resolved.json", encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("key") == key and all(os.path.exists(a["path"]) for a in cached["assets"]):
+                note("scenes: reusing %d already resolved" % len(cached["assets"]))
+                return cached["assets"]
+        except (ValueError, KeyError, OSError):
+            pass
+    assets = resolve_scenes(data)
+    with open("scenes_resolved.json", "w", encoding="utf-8") as f:
+        json.dump({"key": key, "assets": assets}, f, ensure_ascii=False, indent=1)
+    return assets
+
+
+def narration_cached(sentences):
+    """Skip the synthesis when the same script was already narrated."""
+    key = hashlib.sha1("\n".join(sentences).encode("utf-8")).hexdigest()
+    if os.path.exists("narration.json") and os.path.exists("narration.mp3"):
+        try:
+            with open("narration.json", encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("key") == key:
+                note("narration: reusing %.2fs already synthesized" % duration("narration.mp3"))
+                return cached["words"], cached["starts"]
+        except (ValueError, KeyError, OSError):
+            pass
+    words, starts = synthesize(sentences, "narration.mp3")
+    with open("narration.json", "w", encoding="utf-8") as f:
+        json.dump({"key": key, "words": words, "starts": starts}, f)
+    return words, starts
+
+
 def render_story(data):
     sentences = data["sentences"]
     text = narrate_text(sentences)
 
+    note("format %s: %dx%d" % (FORMAT, CV["w"], CV["h"]))
     note("resolving %d scene(s)" % len(data["scenes"]))
-    assets = resolve_scenes(data)
+    assets = resolve_cached(data)
     write_credits(assets)
     scenes = [a["path"] for a in assets]
 
     note("narrating %d sentence(s) with %s at %s" % (len(sentences), VOICE, RATE))
-    words = synthesize(text, "narration.mp3")
+    words, starts = narration_cached(sentences)
     total = duration("narration.mp3")
     if total <= 0:
         fail("narration.mp3 has no duration")
     note("narration: %.2fs, %d word boundaries" % (total, len(words)))
-
-    starts = sentence_starts(sentences, words, total)
+    if not starts or any(b <= a for a, b in zip(starts, starts[1:])):
+        starts = sentence_starts(sentences, words, total)
     if starts is None:
         note("WARNING: word boundaries did not line up with the script; captions and scenes are timed by audio position only")
-    write_captions("captions.ass", words, total, starts)
+    write_captions("captions.ass", words, total, starts, data)
 
-    intervals = scene_intervals(sentences, words, scenes, total)
+    intervals = scene_intervals(sentences, words, scenes, total, starts)
     for k, (start, secs) in enumerate(intervals):
         note("scene %d/%d: %s  %.2fs -> %.2fs" % (k + 1, len(intervals), scenes[k], start, start + secs))
 
-    parts = []
+    manifest = {}
+    if os.path.exists("parts.json"):
+        try:
+            with open("parts.json", encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (ValueError, OSError):
+            manifest = {}
+
+    style = hashlib.sha1(json.dumps(CV, sort_keys=True).encode("utf-8")).hexdigest()[:10]
+
+    def save_manifest():
+        with open("parts.json", "w", encoding="utf-8") as f:
+            json.dump({"style": style, "parts": seen}, f, indent=1)
+
+    todo, parts, seen = [], [None] * len(intervals), {}
     for k, (_, secs) in enumerate(intervals):
-        parts.append(build_scene(assets[k]["path"], assets[k]["kind"], k, secs, "p%d.mp4" % k))
+        out = "p%d.mp4" % k
+        src, crop = assets[k]["path"], assets[k].get("crop")
+        seen[out] = {"src": src, "crop": crop, "secs": round(secs, 3)}
+        same = (manifest.get("style") == style
+                and manifest.get("parts", {}).get(out, {}).get("src") == src
+                and manifest.get("parts", {}).get(out, {}).get("crop") == crop)
+        if os.path.exists(out) and same and abs(duration(out) - secs) < 0.05:
+            note("scene %d/%d: reusing %s" % (k + 1, len(intervals), out))
+            parts[k] = out
+            continue
+        todo.append((k, out, src, crop, secs))
+    save_manifest()
+
+    def one(item):
+        k, out, src, crop, secs = item
+        return k, build_scene(src, assets[k]["kind"], k, secs, out, crop)
+
+    if todo:
+        # Two encodes at a time: this box has two cores and a Short has eight scenes.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for k, out in pool.map(one, todo):
+                parts[k] = out
+    save_manifest()
     with open("list.txt", "w") as f:
         for k in range(len(parts)):
             f.write("file 'p%d.mp4'\n" % k)
     run("ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
         "-c", "copy", "base.mp4")
 
+    # The repo may sit on a network volume that shows a just-written file before
+    # it is complete. Mux and verify on local disk, then copy the finished file in.
+    scratch = os.environ.get("STORY_SCRATCH") or "/tmp"
+    os.makedirs(scratch, exist_ok=True)
+    final = os.path.join(scratch, "video.mp4")
+    hold = float(data.get("title_seconds") or (3.2 if FORMAT == "short" else 5.0))
+    band = ("drawbox=color=black@0.52:x=0:y=%d:w=%d:h=%d:t=fill:enable='lt(t,%.2f)',"
+            % (CV["band_y"], CV["w"], CV["band_h"], hold))
     run("ffmpeg", "-y", "-v", "error", "-i", "base.mp4", "-i", "narration.mp3",
         "-map", "0:v:0", "-map", "1:a:0",
-        "-vf", "ass=captions.ass:fontsdir=fonts",
+        "-vf", band + "ass=captions.ass:fontsdir=fonts",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
-        "-t", "%.3f" % total, "-movflags", "+faststart", "short.mp4")
+        "-t", "%.3f" % total, "-movflags", "+faststart", final)
 
-    verify(total)
+    verify(final, total)
+    shutil.copyfile(final, "video.mp4")
+    make_thumbnail(assets, data, total)
+    write_meta(data, assets, total)
     return total
 
 
-def verify(audio_secs):
-    if not os.path.exists("short.mp4"):
-        fail("short.mp4 was not produced")
-    streams = probe_streams("short.mp4")
+def verify(path, audio_secs):
+    if not os.path.exists(path):
+        fail("%s was not produced" % path)
+    # A slow filesystem can still be flushing the container when ffmpeg returns.
+    streams = []
+    for _ in range(6):
+        try:
+            streams = probe_streams(path)
+            if "video" in streams and "audio" in streams:
+                break
+        except subprocess.CalledProcessError:
+            pass
+        time.sleep(2)
+    if not streams:
+        fail("video.mp4 is not readable")
+
     if "video" not in streams:
-        fail("short.mp4 has no video stream")
+        fail("video.mp4 has no video stream")
     if "audio" not in streams:
-        fail("short.mp4 has no audio stream")
+        fail("video.mp4 has no audio stream")
     wh = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=width,height", "-of", "csv=p=0", "short.mp4"]).decode().strip()
-    if wh.replace(" ", "") != "%d,%d" % (W, H):
-        fail("short.mp4 is %s, expected %dx%d" % (wh, W, H))
-    got = duration("short.mp4")
+         "stream=width,height", "-of", "csv=p=0", path]).decode().strip().strip(",")
+    if wh.replace(" ", "") != "%d,%d" % (CV["w"], CV["h"]):
+        fail("video.mp4 is %s, expected %dx%d" % (wh, CV["w"], CV["h"]))
+    got = duration(path)
     if abs(got - audio_secs) > 0.6:
-        fail("short.mp4 is %.2fs but the narration is %.2fs" % (got, audio_secs))
-    note("short.mp4 ok: %dx%d, audio %.2fs, video %.2fs" % (W, H, audio_secs, got))
+        fail("video.mp4 is %.2fs but the narration is %.2fs" % (got, audio_secs))
+    note("video ok: %dx%d, audio %.2fs, video %.2fs" % (CV["w"], CV["h"], audio_secs, got))
+
+
+# ---------------------------------------------------------------- cover
+
+THUMB_HEADER = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: T,Amiri,150,&H00FFFFFF,&H00FFFFFF,&H00080808,&H00080808,0,0,0,0,100,100,2,0,1,6,4,5,50,50,0,-1
+Style: K,Amiri,50,&H0060D0E8,&H00FFFFFF,&H00080808,&H00080808,0,0,0,0,100,100,2,0,1,4,2,5,50,50,0,-1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def content_box(path):
+    """The part of a museum page that is actually picture, as fractions.
+
+    A scanned folio carries its paper margin and page edge inside the file, and a
+    16:9 cover built on the whole page leaves a blank parchment column down one
+    side. Flat paper has almost no local variance, so the busy columns and rows
+    mark where the picture really is.
+    """
+    from PIL import Image, ImageStat
+    im = Image.open(path).convert("L")
+    im.thumbnail((160, 160))
+    w, h = im.size
+    cols = [ImageStat.Stat(im.crop((x, 0, x + 1, h))).stddev[0] for x in range(w)]
+    rows = [ImageStat.Stat(im.crop((0, y, w, y + 1))).stddev[0] for y in range(h)]
+
+    def span(vals):
+        top = max(vals) or 1.0
+        thr = top * 0.22
+        idx = [i for i, v in enumerate(vals) if v >= thr]
+        if not idx:
+            return 0.0, 1.0
+        return idx[0] / float(len(vals)), (idx[-1] + 1) / float(len(vals))
+
+    x0, x1 = span(cols)
+    y0, y1 = span(rows)
+    if x1 - x0 < 0.25 or y1 - y0 < 0.25:      # nothing decisive found; keep the page
+        return 0.0, 0.0, 1.0, 1.0
+    return x0, y0, x1, y1
+
+
+def edge_flatness(path):
+    """How alive the left and right thirds of a finished cover are, against its centre.
+
+    Paper margin is textured, so absolute variance says nothing; what separates a
+    blank column from artwork is that it carries far less detail than the middle.
+    """
+    from PIL import Image, ImageStat
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    left = ImageStat.Stat(im.crop((0, 0, w // 3, h))).stddev[0]
+    right = ImageStat.Stat(im.crop((w - w // 3, 0, w, h))).stddev[0]
+    mid = ImageStat.Stat(im.crop((w // 3, 0, 2 * w // 3, h))).stddev[0] or 1.0
+    return left / mid, right / mid
+
+
+def make_thumbnail(assets, data, total):
+    """A 1280x720 cover: the strongest scene, cropped into its picture, title in Amiri.
+
+    Drawn through libass rather than Pillow so the Arabic is shaped and connected
+    the way the narration's captions are. The cover is checked, not assumed: a
+    frame with a flat blank third is rejected and cropped in tighter until the
+    artwork fills the frame.
+    """
+    try:
+        pick = int(data.get("cover_scene") or 0)
+    except (TypeError, ValueError):
+        pick = 0
+    pick = max(0, min(pick, len(assets) - 1))
+    src = assets[pick]["path"]
+    title = ass_clean(data.get("cover_title") or data.get("title") or "")
+    kicker = ass_clean(data.get("kicker") or "")
+
+    with open("cover.ass", "w", encoding="utf-8") as f:
+        f.write(THUMB_HEADER)
+        f.write("Dialogue: 0,0:00:00.00,0:00:10.00,T,,0,0,0,,{\\an5\\pos(640,548)\\fs168}%s\n" % title)
+        if kicker:
+            f.write("Dialogue: 0,0:00:00.00,0:00:10.00,K,,0,0,0,,{\\an5\\pos(640,110)\\fs50}%s\n" % kicker)
+
+    try:
+        if assets[pick]["kind"] == "video":
+            run("ffmpeg", "-y", "-v", "error", "-ss", "1", "-i", src, "-frames:v", "1",
+                "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
+                "cover_frame.png")
+            src = "cover_frame.png"
+
+        order = [pick] + [i for i in range(len(assets)) if i != pick]
+        best = None
+        for cand in order:
+            src2 = assets[cand]["path"]
+            if assets[cand]["kind"] == "video":
+                run("ffmpeg", "-y", "-v", "error", "-ss", "1", "-i", src2, "-frames:v", "1",
+                    "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
+                    "cover_frame.png")
+                src2 = "cover_frame.png"
+            # The scene's own crop already frames the picture on the page; fall
+            # back to detecting the picture area only when it carries no crop.
+            box = data.get("cover_crop") or assets[cand].get("crop") or list(content_box(src2))
+            x0, y0, x1, y1 = [float(v) for v in box]
+            for shrink in (0.0, 0.12, 0.24, 0.36):
+                dx, dy = (x1 - x0) * shrink / 2.0, (y1 - y0) * shrink / 2.0
+                crop = crop_filter([x0 + dx, y0 + dy, x1 - dx, y1 - dy])
+                run("ffmpeg", "-y", "-v", "error", "-i", src2,
+                    "-vf", crop
+                           + "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,"
+                             "eq=brightness=-0.10:saturation=1.05,"
+                             "drawbox=color=black@0.20:t=fill,"
+                             "drawbox=color=black@0.55:y=430:w=1280:h=290:t=fill,"
+                             "ass=cover.ass:fontsdir=fonts",
+                    "-frames:v", "1", "-q:v", "3", "thumbnail.jpg")
+                left, right = edge_flatness("thumbnail.jpg")
+                note("cover: scene %d crop %s edges %.2f/%.2f"
+                     % (cand + 1, [round(v, 3) for v in (x0 + dx, y0 + dy, x1 - dx, y1 - dy)],
+                        left, right))
+                if min(left, right) >= 0.55:
+                    best = cand
+                    break
+            if best is not None:
+                break
+        if best is None:
+            note("WARNING: no scene gave a clean cover; kept the last attempt")
+        else:
+            pick = best
+        note("thumbnail.jpg written from scene %d" % (pick + 1))
+    except Exception as exc:
+        note("thumbnail skipped: %s" % exc)
+
+
+# ---------------------------------------------------------------- metadata
+
+DISCLOSURE = ("تنبيه: التعليق الصوتي في هذا الفيديو مُولَّد بالذكاء الاصطناعي، "
+              "والنص مكتوب لنا، والصور من مقتنيات عامة.")
+
+
+def write_meta(data, assets, total):
+    """video_meta.json is what upload.py publishes, so the disclosure lives here."""
+    desc = (data.get("description") or "").strip()
+    credits = []
+    for a in assets:
+        c = a["credit"]
+        name = (c.get("title") or "").strip()
+        artist = (c.get("artist") or "").strip()
+        line = name + ((" — " + artist) if artist else "")
+        line = (line or c.get("credit") or "").strip()
+        if line and line not in credits:
+            credits.append(line)
+    sources = sorted({a["credit"].get("credit") or "" for a in assets if a["credit"].get("credit")})
+
+    parts = [desc] if desc else []
+    if credits:
+        parts.append("الصور (مصادر مفتوحة):\n" + "\n".join("• " + c for c in credits[:24]))
+    if sources:
+        parts.append("المصادر: " + "، ".join(s for s in sources if s))
+    parts.append(DISCLOSURE)
+    tags_line = " ".join("#" + t.strip().lstrip("#") for t in (data.get("hashtags") or []) if t.strip())
+    if tags_line:
+        parts.append(tags_line)
+
+    meta = {
+        "kind": FORMAT,
+        "story": data.get("story_id") or "",
+        "title": (data.get("title") or "")[:100],
+        "description": "\n\n".join(p for p in parts if p),
+        "tags": data.get("tags") or "",
+        "category_id": data.get("category_id") or "27",
+        "seconds": round(total, 2),
+        "width": CV["w"],
+        "height": CV["h"],
+        "voice": VOICE,
+        "synthetic": True,
+        "scenes": [a["credit"].get("title") or a["path"] for a in assets],
+    }
+    with open("video_meta.json", "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    note("video_meta.json written: %s" % meta["title"])
 
 
 def main():
