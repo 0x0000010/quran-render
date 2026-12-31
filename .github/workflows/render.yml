@@ -24,7 +24,7 @@ jobs:
             sudo dpkg --configure -a || true
           done
           exit 1
-      - run: python3 -m pip install --quiet --break-system-packages edge-tts || python3 -m pip install --quiet edge-tts
+      - run: python3 -m pip install --quiet --break-system-packages edge-tts pillow || python3 -m pip install --quiet edge-tts pillow
       - run: |
           mkdir -p fonts
           curl -fsSL -o fonts/Amiri-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
@@ -56,8 +56,7 @@ jobs:
           name: short-${{ inputs.job }}
           path: |
             short.mp4
-            CREDITS.txt
-            credits.json
+            video_meta.json
       - if: ${{ !inputs.verify_only }}
         run: gh release create "short-$JOB" short.mp4 --title "short-$JOB" --notes "${{ steps.upload.outputs.url }}"
         env:

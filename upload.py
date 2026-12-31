@@ -22,11 +22,26 @@ tok = post_json("https://oauth2.googleapis.com/token", body,
 access = tok["access_token"]
 
 # 2. open a resumable upload session
+# render.py decides the title and description for whatever it actually built, so a
+# payload written for a full surah can never label a 60-second Short "كاملة".
+meta_file = {}
+try:
+    with open("video_meta.json", encoding="utf-8") as f:
+        meta_file = json.load(f)
+except Exception:
+    pass
+
+title = meta_file.get("title") or PAYLOAD.get("title") or "Quran"
+description = meta_file.get("description") or PAYLOAD.get("description") or ""
+tags = meta_file.get("tags") or PAYLOAD.get("tags") or ""
+if meta_file.get("kind") == "short":
+    title = title.replace("كاملة", "").replace("  ", " ").strip(" |")
+
 meta = {
     "snippet": {
-        "title": (PAYLOAD.get("title") or "Quran")[:100],
-        "description": PAYLOAD.get("description") or "",
-        "tags": [t.strip() for t in (PAYLOAD.get("tags") or "").split(",") if t.strip()][:30],
+        "title": title[:100],
+        "description": description,
+        "tags": [t.strip() for t in tags.split(",") if t.strip()][:30],
         "categoryId": "22",
     },
     "status": {
