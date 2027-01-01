@@ -246,7 +246,7 @@
   {
    "id": "short-suez-ancient",
    "format": "short",
-   "status": "ready",
+   "status": "rendered",
    "title": "قناة الفراعنة: طريق مصر إلى البحر الأحمر قبل السويس",
    "card_title": "قناة الفراعنة",
    "kicker": "تاريخ مصر",
@@ -471,7 +471,9 @@
       "quote": "1859"
      }
     ]
-   }
+   },
+   "video_url": "",
+   "rendered_at": "2027-01-01T05:45:30+00:00"
   },
   {
    "id": "long-mamluks",
@@ -987,7 +989,7 @@
   {
    "id": "short-hattin",
    "format": "short",
-   "status": "ready",
+   "status": "rendered",
    "title": "حطين: اليوم الذي سقطت بعده القدس",
    "card_title": "حطين",
    "kicker": "٤ يوليو ١١٨٧",
@@ -1168,7 +1170,8 @@
       "quote": "Raynald of Châtillon"
      }
     ]
-   }
+   },
+   "rendered_at": "2027-01-01T05:45:34+00:00"
   },
   {
    "id": "short-constantinople",

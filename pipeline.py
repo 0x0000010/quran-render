@@ -39,12 +39,23 @@ def entries(bank, fmt=None):
     return [s for s in rows if fmt is None or s.get("format") == fmt]
 
 
-def pick(bank, fmt, story_id=None):
+RENDERS = ROOT / "renders"
+ARTIFACTS = ("video.mp4", "thumbnail.jpg", "video_meta.json", "CREDITS.txt")
+
+
+def pick(bank, fmt, story_id=None, rendered_only=False):
     if story_id:
         for s in entries(bank):
             if s.get("id") == story_id:
                 return s
         raise SystemExit("pipeline.py: no story with id %r" % story_id)
+    if rendered_only:
+        # A scheduled slot may only publish a story that has already been
+        # rendered and looked at. "ready" means written and verified, not filmed.
+        for s in entries(bank, fmt):
+            if s.get("status") == "rendered" and (RENDERS / s["id"] / "video.mp4").exists():
+                return s
+        raise SystemExit("pipeline.py: no rendered %s story is waiting; render one first" % fmt)
     for s in entries(bank, fmt):
         if s.get("status", "ready") == "ready":
             return s
@@ -85,9 +96,10 @@ def main():
     ap.add_argument("--format", choices=["short", "long"], default=None)
     ap.add_argument("--id", default=None)
     ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--publish", action="store_true",
+                    help="upload the next story that is already rendered and checked; never renders")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--skip-verify", action="store_true")
     args = ap.parse_args()
 
     bank = load_bank()
@@ -98,7 +110,7 @@ def main():
                                           s.get("title", "")[:60]))
         return
 
-    story = pick(bank, args.format, args.id)
+    story = pick(bank, args.format, args.id, rendered_only=args.publish)
     payload = build_payload(bank, story)
 
     with open(ROOT / "payload.json", "w", encoding="utf-8") as f:
@@ -109,14 +121,29 @@ def main():
         print(json.dumps(payload, ensure_ascii=False, indent=1)[:2000])
         return
 
-    # Nothing renders until every date, name and number in the script has a
-    # source recorded against it. A failed check stops the run here.
-    if not args.skip_verify:
-        run([sys.executable, "verify.py", "--id", story["id"]])
+    # Nothing renders or publishes until every date, name and number in the
+    # script has a source recorded against it. There is deliberately no flag to
+    # bypass this: the channel's description promises the check, so the check is
+    # part of the build.
+    run([sys.executable, "verify.py", "--id", story["id"]])
 
     env = dict(os.environ)
     env["PAYLOAD"] = json.dumps(payload, ensure_ascii=False)
-    run([sys.executable, "story.py"], env=env)
+
+    if args.publish:
+        src = RENDERS / story["id"]
+        for name in ARTIFACTS:
+            if (src / name).exists():
+                (ROOT / name).write_bytes((src / name).read_bytes())
+        print("pipeline.py: publishing the checked render in %s" % src)
+    else:
+        run([sys.executable, "story.py"], env=env)
+        dest = RENDERS / story["id"]
+        dest.mkdir(parents=True, exist_ok=True)
+        for name in ARTIFACTS:
+            if (ROOT / name).exists():
+                (dest / name).write_bytes((ROOT / name).read_bytes())
+        print("pipeline.py: render kept in %s" % dest)
 
     url = ""
     if not args.no_upload:

@@ -17,3 +17,10 @@ video_meta.json
 video_url.txt
 thumbnail.jpg
 published.jsonl
+
+# checked renders a scheduled slot publishes (the slot never renders)
+!renders/
+!renders/**/*.mp4
+!renders/**/thumbnail.jpg
+!renders/**/video_meta.json
+!renders/**/CREDITS.txt

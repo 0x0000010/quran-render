@@ -76,7 +76,19 @@ jobs:
           fi
           echo "format=$FORMAT" >> "$GITHUB_OUTPUT"
 
+      # A scheduled slot never renders. It publishes a story that has already
+      # been rendered and looked at, and fails loudly if there is not one
+      # waiting. Manual dispatch keeps the render path for making that render.
+      - name: publish the checked render
+        if: github.event_name == 'schedule'
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 pipeline.py --format "${{ steps.pick.outputs.format }}" --publish
+
       - name: render and publish
+        if: github.event_name != 'schedule'
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -91,7 +103,7 @@ jobs:
         run: |
           git config user.email "pipeline@users.noreply.github.com"
           git config user.name "athar pipeline"
-          git add stories.json published.jsonl || true
+          git add stories.json published.jsonl renders || true
           git commit -m "publish: ${{ steps.pick.outputs.format }} $(date -u +%F)" || true
           git push || true
 
