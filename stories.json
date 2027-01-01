@@ -251,7 +251,7 @@
    "card_title": "قناة الفراعنة",
    "kicker": "تاريخ مصر",
    "cover_title": "قناة الفراعنة",
-   "cover_scene": 1,
+   "cover_scene": 2,
    "script": [
     "قبل افتتاح قناة السويس الحديثة بأكثر من ألفين وأربعمئة سنة، كان في مصر قناة تربط النيل بالبحر الأحمر.",
     "يُقال إن سنوسرت الثالث بدأ حفر ممر مائي قديم، ثم بدأ نخاو الثاني شق القناة في القرن السادس قبل الميلاد، وأتمّها داريوس الأول.",
@@ -263,38 +263,110 @@
     "وهذا ما لم يتغير في ألفين وخمسمئة سنة."
    ],
    "scenes": [
-    [
-     "egyptian temple",
-     "nile egypt"
-    ],
-    [
-     "egyptian temple",
-     "pharaoh statue"
-    ],
-    [
-     "nile egypt",
-     "papyrus"
-    ],
-    [
-     "cairo",
-     "egypt"
-    ],
-    [
-     "desert egypt",
-     "sphinx"
-    ],
-    [
-     "suez canal",
-     "egypt"
-    ],
-    [
-     "ship",
-     "harbor"
-    ],
-    [
-     "nile egypt",
-     "egyptian temple"
-    ]
+    {
+     "cma": "136482",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.1,
+      0.05,
+      0.9,
+      0.95
+     ],
+     "terms": [
+      "statue of pharaoh"
+     ]
+    },
+    {
+     "cma": "130133",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.12,
+      0.05,
+      0.88,
+      0.95
+     ],
+     "terms": [
+      "pharaoh head"
+     ]
+    },
+    {
+     "cma": "148794",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.1,
+      0.08,
+      0.9,
+      0.92
+     ],
+     "terms": [
+      "nefertiti"
+     ]
+    },
+    {
+     "cma": "137194",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.06,
+      0.06,
+      0.94,
+      0.94
+     ],
+     "terms": [
+      "king hunting lions"
+     ]
+    },
+    {
+     "cma": "136667",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.08,
+      0.06,
+      0.92,
+      0.94
+     ],
+     "terms": [
+      "egyptian relief"
+     ]
+    },
+    {
+     "cma": "145923",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.08,
+      0.06,
+      0.92,
+      0.94
+     ],
+     "terms": [
+      "roman egypt painting"
+     ]
+    },
+    {
+     "cma": "153630",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.08,
+      0.06,
+      0.92,
+      0.94
+     ],
+     "terms": [
+      "ramesses"
+     ]
+    },
+    {
+     "cma": "156951",
+     "dept": "Egyptian and Ancient Near Eastern Art",
+     "crop": [
+      0.1,
+      0.05,
+      0.9,
+      0.95
+     ],
+     "terms": [
+      "isis horus bronze"
+     ]
+    }
    ],
    "description": "قناة تربط النيل بالبحر الأحمر حُفرت قبل قناة السويس بأكثر من ألفين سنة، وأُغلقت سنة ٧٦٧، ثم عادت الفكرة نفسها إلى الأرض نفسها سنة ١٨٥٩.\n\nالمصادر: هيرودوت، سترابون، نقوش داريوس على قناة السويس.",
    "tags": "تاريخ مصر,قناة السويس,سنوسرت,الفراعنة,تاريخ,Egypt history,Suez Canal,ancient Egypt",
