@@ -1374,7 +1374,7 @@
     {
       "id": "short-sagrajas",
       "format": "short",
-      "status": "ready",
+      "status": "rendered",
       "title": "الزلاقة: يوم عبر المرابطون إلى الأندلس",
       "card_title": "الزلاقة",
       "kicker": "٢٣ أكتوبر ١٠٨٦",
@@ -1473,13 +1473,13 @@
           "cma": "123432",
           "dept": "Islamic Art",
           "crop": [
-            0.05,
-            0.1,
-            0.95,
-            0.9
+            0.525,
+            0.345,
+            0.927,
+            0.725
           ],
           "terms": [
-            "merchant"
+            "dragon slaying miniature"
           ]
         },
         {
@@ -1562,7 +1562,9 @@
             "quote": "Result Muslim Coalition victory"
           }
         ]
-      }
+      },
+      "video_url": "",
+      "rendered_at": "2027-01-01T13:37:18+00:00"
     }
   ]
 }
