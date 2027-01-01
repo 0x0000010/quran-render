@@ -693,7 +693,21 @@ def synthesize(sentences, audio_path):
     words, starts, clips, offset = [], [], [], 0.0
     for i, s in enumerate(sentences):
         path = "s%d.mp3" % i
-        ws = synth_sentence(s, path, i)
+        side = "s%d.json" % i
+        ws = None
+        if os.path.exists(path) and os.path.exists(side):
+            try:
+                with open(side, encoding="utf-8") as f:
+                    cached = json.load(f)
+                if cached.get("text") == s:
+                    ws = [tuple(w) for w in cached["words"]]
+                    note("sentence %d/%d: reusing clip" % (i + 1, len(sentences)))
+            except (ValueError, KeyError, OSError):
+                ws = None
+        if ws is None:
+            ws = synth_sentence(s, path, i)
+            with open(side, "w", encoding="utf-8") as f:
+                json.dump({"text": s, "words": ws}, f)
         d = duration(path)
         starts.append(offset)
         for (a, b, w) in ws:
