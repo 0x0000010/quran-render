@@ -768,7 +768,30 @@ def chunk_words(words, starts=None):
             chunks[-1].extend(cur)
         else:
             chunks.append(cur)
-    return fix_boundaries(chunks)
+    return split_at_sentences(fix_boundaries(chunks), starts)
+
+
+def split_at_sentences(chunks, starts):
+    """A caption never straddles two sentences.
+
+    fix_boundaries pulls a chunk that opens on a binding word ("كان", "و", "من")
+    back into the chunk before it, which is right inside a sentence and wrong
+    across one: it glued the last words of one sentence onto the first words of
+    the next.
+    """
+    if not starts:
+        return chunks
+    out = []
+    for ch in chunks:
+        cur = []
+        for w in ch:
+            if cur and sentence_index(w[0], starts) != sentence_index(cur[-1][0], starts):
+                out.append(cur)
+                cur = []
+            cur.append(w)
+        if cur:
+            out.append(cur)
+    return out
 
 
 # Words that must not start a caption: they bind to the word before them, so a

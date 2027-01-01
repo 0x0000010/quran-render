@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--skip-verify", action="store_true")
     args = ap.parse_args()
 
     bank = load_bank()
@@ -107,6 +108,11 @@ def main():
     if args.dry_run:
         print(json.dumps(payload, ensure_ascii=False, indent=1)[:2000])
         return
+
+    # Nothing renders until every date, name and number in the script has a
+    # source recorded against it. A failed check stops the run here.
+    if not args.skip_verify:
+        run([sys.executable, "verify.py", "--id", story["id"]])
 
     env = dict(os.environ)
     env["PAYLOAD"] = json.dumps(payload, ensure_ascii=False)
