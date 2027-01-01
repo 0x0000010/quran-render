@@ -33,7 +33,16 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_ENABLED == 'true'
+    # Two gates, deliberately separate:
+    #   PUBLISH_ENABLED  - the daily Short
+    #   LONGFORM_ENABLED - the Friday long-form slot, which stays inert until the
+    #                      long episode is finished and verified
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (vars.PUBLISH_ENABLED == 'true' && (
+         github.event.schedule == '30 16 * * *' ||
+         (github.event.schedule == '30 15 * * 5' && vars.LONGFORM_ENABLED == 'true')
+      ))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
