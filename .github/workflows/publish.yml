@@ -20,6 +20,11 @@ on:
       privacy:
         description: "public or unlisted"
         default: public
+      mode:
+        description: "render a story then publish it, or publish an already checked render"
+        type: choice
+        options: [render, publish]
+        default: render
   schedule:
     - cron: '30 16 * * *'   # daily Short, 18:30 Cairo
     - cron: '30 15 * * 5'   # weekly long-form, Friday 17:30 Cairo
@@ -80,7 +85,7 @@ jobs:
       # been rendered and looked at, and fails loudly if there is not one
       # waiting. Manual dispatch keeps the render path for making that render.
       - name: publish the checked render
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'publish'
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -88,7 +93,7 @@ jobs:
         run: python3 pipeline.py --format "${{ steps.pick.outputs.format }}" --publish
 
       - name: render and publish
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && github.event.inputs.mode != 'publish'
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
