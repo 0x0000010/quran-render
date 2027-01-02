@@ -9,7 +9,7 @@
     {
       "id": "short-ain-jalut",
       "format": "short",
-      "status": "rendered",
+      "status": "published",
       "title": "عين جالوت: اليوم الذي انسحب فيه المغول من الشام",
       "card_title": "عين جالوت",
       "kicker": "٣ سبتمبر ١٢٦٠",
@@ -143,8 +143,8 @@
         "المغول",
         "عين_جالوت"
       ],
-      "video_url": "",
-      "rendered_at": "2026-12-31T23:37:35+00:00",
+      "video_url": "https://youtu.be/jPYL9a6-m4s",
+      "rendered_at": "2027-01-01T02:48:00+00:00",
       "cover_crop": [
         0.085,
         0.3,
@@ -241,7 +241,8 @@
             "quote": "The Mongols withdraw from the Levant"
           }
         ]
-      }
+      },
+      "published_at": "2027-01-01T02:48:00+00:00"
     },
     {
       "id": "short-suez-ancient",
