@@ -930,11 +930,18 @@
           ]
         },
         {
-          "cma": "130133",
+          "cma": "137298",
           "dept": "Islamic Art",
+          "crop": [
+            0.08,
+            0.03,
+            0.92,
+            0.97
+          ],
           "terms": [
-            "mamluk"
-          ]
+            "prayer niche"
+          ],
+          "reuse": true
         },
         {
           "cma": "150188",
@@ -1371,7 +1378,8 @@
           }
         ]
       },
-      "video_url": ""
+      "video_url": "",
+      "rendered_at": "2027-01-02T17:43:12+00:00"
     },
     {
       "id": "short-hattin",
