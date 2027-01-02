@@ -1962,6 +1962,257 @@
       },
       "video_url": "",
       "rendered_at": "2027-01-01T13:37:18+00:00"
+    },
+    {
+      "id": "short-gharnata",
+      "format": "short",
+      "status": "rendered",
+      "title": "غرناطة: آخر مملكة إسلامية في أوروبا",
+      "card_title": "غرناطة",
+      "kicker": "سقوط الأندلس",
+      "cover_title": "غرناطة",
+      "cover_scene": 0,
+      "description": "في ٢ يناير ١٤٩٢ سلّم آخر سلطان غرناطة مفاتيح المدينة وقصر الحمراء. هذه قصة آخر دولة إسلامية في غرب أوروبا: كيف صمدت، وما الذي أسقطها، وما جرى لأهلها بعدها.\n\nالمصادر: الموسوعة البريطانية، ووثائق حرب غرناطة.",
+      "tags": "الأندلس,غرناطة,تاريخ إسلامي,الحمراء,قشتالة,تاريخ,Andalusia,Granada,Alhambra,history",
+      "hashtags": [
+        "الأندلس",
+        "غرناطة",
+        "تاريخ",
+        "الحمراء",
+        "تاريخ_إسلامي"
+      ],
+      "names": [
+        "أبو عبد الله الصغير",
+        "غرناطة",
+        "قصر الحمراء",
+        "قشتالة",
+        "المغرب"
+      ],
+      "script": [
+        "في الثاني من يناير سنة ألف وأربعمئة واثنين وتسعين، سلّم أبو عبد الله الصغير، آخر سلاطين بني الأحمر، غرناطة وقصر الحمراء إلى قشتالة.",
+        "كانت غرناطة آخر دولة إسلامية مستقلة في غرب أوروبا.",
+        "وكان المسلمون في شبه الجزيرة منذ سنة سبعمئة وأحد عشر.",
+        "وفي أبريل سنة ألف وأربعمئة وواحد وتسعين بدأ الحصار، ودام ثمانية أشهر.",
+        "وفي نوفمبر من العام نفسه وُقّع اتفاق يمنح المدينة شهرين قبل التسليم.",
+        "وكانت المدافع هي التي حسمت: حصون كانت تصمد شهورًا سقطت في أيام.",
+        "وبعد سنوات قليلة من التسليم بدأ التضييق والتهجير، حتى ثار أهل الجبال سنة ألف وخمسمئة وثمانية وستين.",
+        "ورحل آخر سلطان إلى المغرب، ومات هناك بعد أربعين سنة."
+      ],
+      "scenes": [
+        {
+          "cma": "160783",
+          "dept": "Photography",
+          "crop": [
+            0.08,
+            0.02,
+            0.92,
+            0.98
+          ],
+          "terms": [
+            "alhambra courtyard"
+          ]
+        },
+        {
+          "cma": "150738",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "alhambra silk curtain"
+          ]
+        },
+        {
+          "cma": "118249",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "alhambra wall painting arches"
+          ]
+        },
+        {
+          "cma": "119728",
+          "dept": "Drawings",
+          "crop": [
+            0.06,
+            0.06,
+            0.94,
+            0.94
+          ],
+          "terms": [
+            "plain of granada"
+          ]
+        },
+        {
+          "cma": "150739",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "alhambra curtain"
+          ]
+        },
+        {
+          "cma": "123709",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "castile lions heraldry"
+          ]
+        },
+        {
+          "cma": "109228",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "alhambra hanging"
+          ]
+        },
+        {
+          "cma": "150740",
+          "dept": "Textiles",
+          "crop": [
+            0.06,
+            0.03,
+            0.94,
+            0.97
+          ],
+          "terms": [
+            "alhambra silk"
+          ]
+        }
+      ],
+      "verification": {
+        "checked_at": "2027-01-02",
+        "items": [
+          {
+            "claim": "تسليم غرناطة في 2 يناير 1492",
+            "sentences": [
+              0
+            ],
+            "numbers": [
+              1492
+            ],
+            "names": [
+              "أبو عبد الله الصغير",
+              "غرناطة",
+              "قصر الحمراء",
+              "قشتالة"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "On 2 January 1492, Muhammad XI of Granada (King Boabdil) surrendered the Emirate of Granada, the city of Granada , and the Alhambra palace to the Castilian forces."
+          },
+          {
+            "claim": "غرناطة آخر دولة إسلامية مستقلة في غرب أوروبا",
+            "sentences": [
+              1
+            ],
+            "numbers": [],
+            "names": [
+              "غرناطة"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Emirate_of_Granada",
+            "quote": "It was the last independent Muslim state in Western Europe ."
+          },
+          {
+            "claim": "المسلمون في الأندلس منذ 711",
+            "sentences": [
+              2
+            ],
+            "numbers": [
+              711
+            ],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/Emirate_of_Granada",
+            "quote": "Muslims had been present in the Iberian Peninsula, which they called Al-Andalus , since 711."
+          },
+          {
+            "claim": "حصار غرناطة أبريل 1491 ودام ثمانية أشهر",
+            "sentences": [
+              3
+            ],
+            "numbers": [
+              1491,
+              8
+            ],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "An eight-month siege of Granada began in April 1491."
+          },
+          {
+            "claim": "اتفاق نوفمبر 1491 يمنح المدينة شهرين",
+            "sentences": [
+              4
+            ],
+            "numbers": [
+              2
+            ],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "the Treaty of Granada , was signed on November 25, 1491, which granted two months to the city."
+          },
+          {
+            "claim": "المدافع حسمت المدن",
+            "sentences": [
+              5
+            ],
+            "numbers": [],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "The war saw the effective use of artillery by the Christians to rapidly conquer towns that would otherwise have required long sieges."
+          },
+          {
+            "claim": "ثورة البشرات 1568",
+            "sentences": [
+              6
+            ],
+            "numbers": [
+              1568
+            ],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "Rebellion of the Alpujarras (1568–71)"
+          },
+          {
+            "claim": "السلطان رحل إلى المغرب ومات بعد أربعين سنة",
+            "sentences": [
+              7
+            ],
+            "numbers": [
+              40
+            ],
+            "names": [
+              "المغرب"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Granada_War",
+            "quote": "He left for Morocco in October 1493, where he would die some forty years later."
+          }
+        ]
+      },
+      "video_url": "",
+      "rendered_at": "2027-01-02T18:03:12+00:00"
     }
   ]
 }
