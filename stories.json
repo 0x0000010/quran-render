@@ -1376,7 +1376,7 @@
     {
       "id": "short-hattin",
       "format": "short",
-      "status": "rendered",
+      "status": "published",
       "title": "حطين: اليوم الذي سقطت بعده القدس",
       "card_title": "حطين",
       "kicker": "٤ يوليو ١١٨٧",
@@ -1558,7 +1558,9 @@
           }
         ]
       },
-      "rendered_at": "2027-01-01T05:45:34+00:00"
+      "rendered_at": "2027-01-01T05:45:34+00:00",
+      "video_url": "https://youtu.be/-h8lON0hFKM",
+      "published_at": "2027-01-02T17:38:05+00:00"
     },
     {
       "id": "short-constantinople",
