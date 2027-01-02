@@ -480,7 +480,7 @@
     {
       "id": "long-mamluks",
       "format": "long",
-      "status": "ready",
+      "status": "rendered",
       "title": "المماليك: كيف حكم عبيدٌ مصر قرنين ونصف",
       "card_title": "المماليك",
       "kicker": "تاريخ مصر والإسلام",
@@ -1366,7 +1366,9 @@
             "quote": "hanged as a malefactor at Bab Zuweila on April 15, 1517. The body remained suspended for three days before it was buried."
           }
         ]
-      }
+      },
+      "video_url": "",
+      "rendered_at": "2027-01-02T15:15:05+00:00"
     },
     {
       "id": "short-hattin",

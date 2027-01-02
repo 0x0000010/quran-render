@@ -1150,12 +1150,20 @@ def render_story(data):
     hold = float(data.get("title_seconds") or (3.2 if FORMAT == "short" else 5.0))
     band = ("drawbox=color=black@0.52:x=0:y=%d:w=%d:h=%d:t=fill:enable='lt(t,%.2f)',"
             % (CV["band_y"], CV["w"], CV["band_h"], hold))
-    run("ffmpeg", "-y", "-v", "error", "-i", "base.mp4", "-i", "narration.mp3",
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-vf", band + "ass=captions.ass:fontsdir=fonts",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
-        "-t", "%.3f" % total, "-movflags", "+faststart", final)
+    # The final encode is the one step that cannot be resumed, and a long
+    # episode can outlast a single work session. If a finished video.mp4 of the
+    # right length is already there, keep it and go straight to the checks.
+    reuse = os.path.exists("video.mp4") and abs(duration("video.mp4") - total) < 0.6
+    if reuse:
+        note("video.mp4 already covers this narration (%.2fs), keeping it" % total)
+        shutil.copyfile("video.mp4", final)
+    else:
+        run("ffmpeg", "-y", "-v", "error", "-i", "base.mp4", "-i", "narration.mp3",
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-vf", band + "ass=captions.ass:fontsdir=fonts",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
+            "-t", "%.3f" % total, "-movflags", "+faststart", final)
 
     verify(final, total)
     shutil.copyfile(final, "video.mp4")
