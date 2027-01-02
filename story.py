@@ -1126,7 +1126,6 @@ def render_story(data):
             parts[k] = out
             continue
         todo.append((k, out, src, crop, secs))
-    save_manifest()
 
     def one(item):
         k, out, src, crop, secs = item
@@ -1138,6 +1137,10 @@ def render_story(data):
         with ThreadPoolExecutor(max_workers=2) as pool:
             for k, out in pool.map(one, todo):
                 parts[k] = out
+    # Saved only after the clips exist. Written before the build, an interrupted
+    # run leaves a manifest claiming a scene it never made, and the next run
+    # then reuses the old clip under the new scene's name - a stale frame that
+    # ships silently.
     save_manifest()
     with open("list.txt", "w") as f:
         for k in range(len(parts)):

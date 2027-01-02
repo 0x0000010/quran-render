@@ -2495,7 +2495,7 @@
     {
       "id": "short-qarawiyyin",
       "format": "short",
-      "status": "ready",
+      "status": "rendered",
       "title": "القرويين: الجامعة التي بنتها امرأة في فاس",
       "card_title": "القرويين",
       "kicker": "أقدم جامعة",
@@ -2745,7 +2745,9 @@
             "quote": "In 1963, after Moroccan independence, al-Qarawiyyin was officially transformed by royal decree into a university"
           }
         ]
-      }
+      },
+      "video_url": "",
+      "rendered_at": "2027-01-02T18:22:15+00:00"
     }
   ]
 }
