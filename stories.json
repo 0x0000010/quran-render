@@ -480,7 +480,7 @@
     {
       "id": "long-mamluks",
       "format": "long",
-      "status": "rendered",
+      "status": "ready",
       "title": "المماليك: كيف حكم عبيدٌ مصر قرنين ونصف",
       "card_title": "المماليك",
       "kicker": "تاريخ مصر والإسلام",
@@ -667,17 +667,18 @@
           ]
         },
         {
-          "cma": "123433",
+          "cma": "124286",
           "dept": "Islamic Art",
           "crop": [
-            0.05,
-            0.05,
-            0.95,
-            0.6
+            0.12,
+            0.04,
+            0.88,
+            0.96
           ],
           "terms": [
-            "persian manuscript"
-          ]
+            "mamluk ewer"
+          ],
+          "reuse": true
         },
         {
           "cma": "123704",
@@ -771,17 +772,18 @@
           ]
         },
         {
-          "cma": "114235",
+          "cma": "169946",
           "dept": "Islamic Art",
           "crop": [
-            0.05,
-            0.05,
-            0.95,
-            0.95
+            0.04,
+            0.06,
+            0.96,
+            0.94
           ],
           "terms": [
-            "quran folio"
-          ]
+            "cairo mosque"
+          ],
+          "reuse": true
         },
         {
           "cma": "124421",
@@ -935,16 +937,18 @@
           ]
         },
         {
-          "cma": "169946",
+          "cma": "150188",
+          "dept": "Islamic Art",
           "crop": [
-            0.03,
-            0.05,
-            0.97,
-            0.95
+            0.08,
+            0.02,
+            0.92,
+            0.98
           ],
           "terms": [
-            "cairo mosque"
-          ]
+            "mosque lamp"
+          ],
+          "reuse": true
         },
         {
           "cma": "124286",
@@ -1367,8 +1371,7 @@
           }
         ]
       },
-      "video_url": "",
-      "rendered_at": "2027-01-02T15:15:05+00:00"
+      "video_url": ""
     },
     {
       "id": "short-hattin",

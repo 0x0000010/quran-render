@@ -467,7 +467,10 @@ def resolve_scenes(data):
             if cid:
                 try:
                     c = cma_by_id(cid, spec.get("dept"))
-                    if c["id"] in used:
+                    # An object may come back later in the episode with a
+                    # different crop, which is better than a search result that
+                    # lands on a page of manuscript text. The spec has to ask.
+                    if c["id"] in used and not spec.get("reuse"):
                         raise RuntimeError("already used")
                     path, size = download_asset(c["url"], min_side)
                     used.add(c["id"])
