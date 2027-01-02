@@ -666,19 +666,36 @@ def speak(text, audio_path, voice):
     return words
 
 
+# The speech service drops connections in bursts, so a sentence gets several
+# tries on each voice with a widening pause. Patience here is cheap: a retry
+# costs a minute, a video with a silent sentence costs the channel's credibility.
+TTS_ATTEMPTS = int(os.environ.get("STORY_TTS_ATTEMPTS", "5"))
+TTS_BACKOFF = (5, 12, 25, 40, 60)
+
+
 def synth_sentence(text, path, idx):
     """Narrate one sentence, trying the primary voice, then the second, then again."""
     voices = [VOICE] + [v for v in FALLBACK_VOICES if v != VOICE]
     last = None
     for voice in voices:
-        for attempt in range(1, 4):
+        for attempt in range(1, TTS_ATTEMPTS + 1):
             try:
                 return speak(text, path, voice)
             except Exception as e:      # the service drops connections under load
                 last = e
-                note("sentence %d on %s, attempt %d/3 failed: %s" % (idx + 1, voice, attempt, e))
-                time.sleep(3 * attempt)
-    fail("narration failed on sentence %d: %s" % (idx + 1, last))
+                wait = TTS_BACKOFF[min(attempt - 1, len(TTS_BACKOFF) - 1)]
+                note("sentence %d on %s, attempt %d/%d failed: %s (waiting %ds)"
+                     % (idx + 1, voice, attempt, TTS_ATTEMPTS, e, wait))
+                time.sleep(wait)
+    # Leave nothing behind that a later run could mistake for a finished clip.
+    for stale in (path, "s%d.json" % idx):
+        try:
+            os.remove(stale)
+        except OSError:
+            pass
+    fail("narration failed on sentence %d after %d attempts on %d voices: %s "
+         "- refusing to build a video with a silent sentence"
+         % (idx + 1, TTS_ATTEMPTS, len(voices), last))
 
 
 def synthesize(sentences, audio_path):
@@ -698,17 +715,22 @@ def synthesize(sentences, audio_path):
         path = "s%d.mp3" % i
         side = "s%d.json" % i
         ws = None
-        if os.path.exists(path) and os.path.exists(side):
+        if os.path.exists(path) and os.path.exists(side) and os.path.getsize(path) > 1000:
             try:
                 with open(side, encoding="utf-8") as f:
                     cached = json.load(f)
-                if cached.get("text") == s:
+                # A cached clip is only good if it still has sound in it: an
+                # interrupted run can leave a zero-length file behind.
+                if cached.get("text") == s and cached.get("words") and duration(path) > 0.2:
                     ws = [tuple(w) for w in cached["words"]]
                     note("sentence %d/%d: reusing clip" % (i + 1, len(sentences)))
             except (ValueError, KeyError, OSError):
                 ws = None
         if ws is None:
             ws = synth_sentence(s, path, i)
+            if not ws or duration(path) < 0.2:
+                fail("sentence %d came back with no usable audio; refusing to build "
+                     "a video with a silent sentence" % (i + 1))
             with open(side, "w", encoding="utf-8") as f:
                 json.dump({"text": s, "words": ws}, f)
         d = duration(path)
