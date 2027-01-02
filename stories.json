@@ -2213,6 +2213,539 @@
       },
       "video_url": "",
       "rendered_at": "2027-01-02T18:03:12+00:00"
+    },
+    {
+      "id": "short-baghdad",
+      "format": "short",
+      "status": "rendered",
+      "title": "بيت الحكمة: كيف صارت بغداد أكبر مكتبة في العالم",
+      "card_title": "بيت الحكمة",
+      "kicker": "العصر العباسي",
+      "cover_title": "بيت الحكمة",
+      "cover_scene": 0,
+      "cover_crop": [
+        0.1,
+        0.1,
+        0.9,
+        0.9
+      ],
+      "description": "في بغداد العباسية كان بيت الحكمة: مكتبة ومركز ترجمة حوّل كتب اليونان إلى العربية. جاء الورق من الصين بعد معركة طلاس سنة 751، وترجم حنين بن إسحاق جالينوس، ثم سقط كل ذلك سنة 1258 حين دخل المغول بغداد.\n\nالمصادر: الموسوعة البريطانية، ومخطوطات مترجمة محفوظة في متحف كليفلاند.",
+      "tags": "بغداد,بيت الحكمة,العصر العباسي,المأمون,هارون الرشيد,تاريخ إسلامي,تاريخ,ترجمة,Baghdad,House of Wisdom,history",
+      "hashtags": [
+        "بغداد",
+        "بيت_الحكمة",
+        "تاريخ_إسلامي",
+        "المأمون",
+        "تاريخ"
+      ],
+      "names": [
+        "بغداد",
+        "هارون الرشيد",
+        "المأمون",
+        "المجسطي",
+        "بطليموس",
+        "طلاس",
+        "حنين بن إسحاق",
+        "جالينوس",
+        "المغول",
+        "دجلة"
+      ],
+      "script": [
+        "في بغداد، في العصر العباسي، كان في قصر الخليفة بيتٌ للكتب، يُسمّى بيت الحكمة.",
+        "بدأ مكتبةً في عهد هارون الرشيد، وصار في عهد ابنه المأمون أكبر مجمع للعلم في زمانه.",
+        "وبعد حرب مع الروم، اشترط المأمون في الصلح أن يُسلَّم إليه كتاب المجسطي لبطليموس.",
+        "ثم جاء الورق، فصار النسخ أرخص من قبل: بعد معركة طلاس سنة سبعمئة وواحد وخمسين انتقلت صناعته من الصين إلى بلاد المسلمين.",
+        "وبحلول أواخر القرن الثامن الميلادي كان الورق يُصنع في بغداد نفسها.",
+        "وأشهر من ترجم في البيت حنين بن إسحاق، نقل وحده مئة وتسعة وعشرين كتابًا لجالينوس إلى العربية.",
+        "ثم في سنة ألف ومئتين وثمانية وخمسين سقطت بغداد على يد المغول، وأُحرقت مكتباتها.",
+        "ويقول مؤرخ متأخر إن الكتب أُلقيت في دجلة حتى صار لون الماء أسود من كثرة الحبر."
+      ],
+      "scenes": [
+        {
+          "cma": "135809",
+          "dept": "Islamic Art",
+          "crop": [
+            0.1,
+            0.1,
+            0.9,
+            0.9
+          ],
+          "terms": [
+            "abbasid luster bowl"
+          ]
+        },
+        {
+          "cma": "137801",
+          "dept": "Indian and Southeast Asian Art",
+          "crop": [
+            0.04,
+            0.03,
+            0.96,
+            0.55
+          ],
+          "terms": [
+            "baghdad court painting"
+          ]
+        },
+        {
+          "cma": "107310",
+          "dept": "Medieval Art",
+          "crop": [
+            0.28,
+            0.03,
+            0.87,
+            0.95
+          ],
+          "terms": [
+            "byzantine ivory plaque"
+          ]
+        },
+        {
+          "cma": "147576",
+          "dept": "Chinese Art",
+          "crop": [
+            0.08,
+            0.08,
+            0.92,
+            0.92
+          ],
+          "terms": [
+            "tang bronze mirror"
+          ]
+        },
+        {
+          "cma": "114235",
+          "dept": "Islamic Art",
+          "crop": [
+            0.15,
+            0.18,
+            0.88,
+            0.88
+          ],
+          "terms": [
+            "quran folio paper"
+          ]
+        },
+        {
+          "cma": "149172",
+          "dept": "Islamic Art",
+          "crop": [
+            0.07,
+            0.35,
+            0.93,
+            0.73
+          ],
+          "terms": [
+            "materia medica physicians"
+          ]
+        },
+        {
+          "cma": "123434",
+          "dept": "Islamic Art",
+          "crop": [
+            0.06,
+            0.17,
+            0.97,
+            0.63
+          ],
+          "terms": [
+            "shahnama dragon rider"
+          ]
+        },
+        {
+          "cma": "149173",
+          "dept": "Islamic Art",
+          "crop": [
+            0.13,
+            0.12,
+            0.92,
+            0.86
+          ],
+          "terms": [
+            "arabic medical text ink"
+          ]
+        }
+      ],
+      "verification": {
+        "checked_at": "2027-01-02",
+        "items": [
+          {
+            "claim": "بيت الحكمة مكتبة في بغداد في العصر العباسي",
+            "sentences": [
+              0
+            ],
+            "numbers": [],
+            "names": [
+              "بغداد"
+            ],
+            "source": "https://en.wikipedia.org/wiki/House_of_Wisdom",
+            "quote": "was founded either as a library for the collections of the fifth Abbasid caliph Harun al-Rashid"
+          },
+          {
+            "claim": "بدأ في عهد هارون الرشيد",
+            "sentences": [
+              1
+            ],
+            "numbers": [],
+            "names": [
+              "هارون الرشيد"
+            ],
+            "source": "https://en.wikipedia.org/wiki/House_of_Wisdom",
+            "quote": "Translation Movement gained great momentum during the reign of Caliph Harun al-Rashid"
+          },
+          {
+            "claim": "بلغ ذروته في عهد المأمون",
+            "sentences": [
+              1
+            ],
+            "numbers": [],
+            "names": [
+              "المأمون"
+            ],
+            "source": "https://en.wikipedia.org/wiki/House_of_Wisdom",
+            "quote": "Under the sponsorship of Caliph al-Ma'mun"
+          },
+          {
+            "claim": "المأمون اشترط المجسطي في الصلح مع الروم",
+            "sentences": [
+              2
+            ],
+            "numbers": [],
+            "names": [
+              "المأمون",
+              "بطليموس",
+              "المجسطي"
+            ],
+            "source": "https://en.wikipedia.org/wiki/House_of_Wisdom",
+            "quote": "Almagest was claimed as a condition for peace by al-Ma'mun after a war between the Abbasids and the Eastern Roman Empire"
+          },
+          {
+            "claim": "الورق جاء بعد طلاس 751",
+            "sentences": [
+              3
+            ],
+            "numbers": [
+              751
+            ],
+            "names": [
+              "طلاس"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Battle_of_Talas",
+            "quote": "Chinese prisoners captured at Talas in 751 are said to have introduced papermaking to the peoples of West Asia"
+          },
+          {
+            "claim": "الورق كان يُصنع في بغداد في أواخر القرن الثامن",
+            "sentences": [
+              4
+            ],
+            "numbers": [],
+            "names": [
+              "بغداد"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Paper",
+            "quote": "Paper was being made in Baghdad by the late 8th century"
+          },
+          {
+            "claim": "حنين ترجم 129 كتابًا لجالينوس",
+            "sentences": [
+              5
+            ],
+            "numbers": [
+              129
+            ],
+            "names": [
+              "حنين بن إسحاق",
+              "جالينوس"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Hunayn_ibn_Ishaq",
+            "quote": "He personally translated 129 works of Galen himself"
+          },
+          {
+            "claim": "سقوط بغداد على يد المغول 1258",
+            "sentences": [
+              6
+            ],
+            "numbers": [
+              1258
+            ],
+            "names": [
+              "بغداد",
+              "المغول"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Siege_of_Baghdad_(1258)",
+            "quote": "The Siege of Baghdad , also known as the Sack of Baghdad , took place in early 1258"
+          },
+          {
+            "claim": "رواية عن اسوداد ماء دجلة من الحبر",
+            "sentences": [
+              7
+            ],
+            "numbers": [],
+            "names": [
+              "دجلة"
+            ],
+            "source": "https://en.wikipedia.org/wiki/Siege_of_Baghdad_(1258)",
+            "quote": "the colour of the river changed into black from their multitude"
+          }
+        ]
+      },
+      "video_url": "",
+      "rendered_at": "2027-01-02T18:14:03+00:00"
+    },
+    {
+      "id": "short-qarawiyyin",
+      "format": "short",
+      "status": "ready",
+      "title": "القرويين: الجامعة التي بنتها امرأة في فاس",
+      "card_title": "القرويين",
+      "kicker": "أقدم جامعة",
+      "cover_title": "القرويين",
+      "cover_scene": 0,
+      "cover_crop": [
+        0.03,
+        0.02,
+        0.97,
+        0.98
+      ],
+      "description": "في مدينة فاس بالمغرب بُني مسجد القرويين سنة 859، وتقول الرواية إن امرأة اسمها فاطمة الفهرية أنفقت ميراثها عليه. صار بعد ذلك مدرسة للدين واللغة والطب والفلك، وتعتبره اليونسكو وجينيس أقدم جامعة ما زالت تعمل، ثم صار جامعة حكومية سنة 1963.\n\nالمصادر: الموسوعة البريطانية، ووثائق جامعة القرويين.",
+      "tags": "القرويين,فاس,المغرب,فاطمة الفهرية,تاريخ إسلامي,جامعات,تاريخ,Morocco,Fez,Qarawiyyin,history",
+      "hashtags": [
+        "القرويين",
+        "فاس",
+        "تاريخ_إسلامي",
+        "المغرب",
+        "تاريخ"
+      ],
+      "names": [
+        "فاس",
+        "القرويين",
+        "فاطمة الفهرية",
+        "القيروان",
+        "مريم",
+        "اليونسكو",
+        "جينيس",
+        "المغرب"
+      ],
+      "script": [
+        "في مدينة فاس في المغرب، بُني مسجد القرويين سنة ثمانمئة وتسعة وخمسين.",
+        "وتقول الرواية إن امرأة اسمها فاطمة الفهرية هي التي بنته، وأنفقت عليه مالها كله.",
+        "كانت أسرتها قد جاءت من القيروان، وورثت عن أبيها ثروة.",
+        "وبنت أختها مريم مسجدًا آخر في المدينة في السنة نفسها.",
+        "ثم صار المسجد مدرسة، تُدرَّس فيها علوم الدين واللغة والطب والفلك.",
+        "ويقول اليونسكو وجينيس إنها أقدم جامعة ما زالت تعمل في العالم.",
+        "لكن بعض المؤرخين يشكّون في الرواية، ويرون أنها قد تكون أسطورة لا أكثر.",
+        "وفي سنة ألف وتسعمئة وثلاثة وستين صارت جامعة في نظام المغرب الحديث."
+      ],
+      "scenes": [
+        {
+          "cma": "95488",
+          "dept": "Textiles",
+          "crop": [
+            0.03,
+            0.02,
+            0.97,
+            0.98
+          ],
+          "terms": [
+            "fez morocco embroidery"
+          ]
+        },
+        {
+          "cma": "118473",
+          "dept": "Islamic Art",
+          "crop": [
+            0.02,
+            0.08,
+            0.82,
+            0.98
+          ],
+          "terms": [
+            "quran gold kufic page"
+          ]
+        },
+        {
+          "cma": "124009",
+          "dept": "Islamic Art",
+          "crop": [
+            0.06,
+            0.2,
+            0.94,
+            0.82
+          ],
+          "terms": [
+            "quran bookbinding leather"
+          ]
+        },
+        {
+          "cma": "123704",
+          "dept": "Islamic Art",
+          "crop": [
+            0.1,
+            0.03,
+            0.9,
+            0.97
+          ],
+          "terms": [
+            "ottoman mosque lamp"
+          ]
+        },
+        {
+          "cma": "169947",
+          "dept": "Prints",
+          "crop": [
+            0.05,
+            0.01,
+            0.96,
+            0.88
+          ],
+          "terms": [
+            "mosque interior students"
+          ]
+        },
+        {
+          "cma": "130828",
+          "dept": "Prints",
+          "crop": [
+            0.02,
+            0.02,
+            0.98,
+            0.98
+          ],
+          "terms": [
+            "mosque courtyard fountain"
+          ]
+        },
+        {
+          "cma": "150188",
+          "dept": "Islamic Art",
+          "crop": [
+            0.12,
+            0.04,
+            0.88,
+            0.96
+          ],
+          "terms": [
+            "brass mosque lamp"
+          ]
+        },
+        {
+          "cma": "124162",
+          "dept": "Textiles",
+          "crop": [
+            0.05,
+            0.05,
+            0.95,
+            0.95
+          ],
+          "terms": [
+            "prayer rug"
+          ]
+        }
+      ],
+      "verification": {
+        "checked_at": "2027-01-02",
+        "items": [
+          {
+            "claim": "أسس المسجد فاطمة الفهرية سنة 859",
+            "sentences": [
+              0
+            ],
+            "numbers": [
+              859
+            ],
+            "names": [
+              "فاس",
+              "القرويين",
+              "المغرب"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "It was founded as a mosque by Fatima al-Fihri in 857"
+          },
+          {
+            "claim": "أنفقت ميراثها كله على المسجد",
+            "sentences": [
+              1
+            ],
+            "numbers": [],
+            "names": [
+              "فاطمة الفهرية"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "Fatima vowed to spend her entire inheritance to build a mosque suitable for her community"
+          },
+          {
+            "claim": "الأسرة هاجرت من القيروان إلى فاس",
+            "sentences": [
+              2
+            ],
+            "numbers": [],
+            "names": [
+              "القيروان"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "The al-Fihri family had migrated from Kairouan"
+          },
+          {
+            "claim": "أختها مريم بنت مسجدًا آخر في السنة نفسها",
+            "sentences": [
+              3
+            ],
+            "numbers": [],
+            "names": [
+              "مريم"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "her sister Mariam is also reputed to have founded al-Andalusiyyin Mosque the same year"
+          },
+          {
+            "claim": "كانت تُدرَّس فيها علوم الدين واللغة والطب والفلك",
+            "sentences": [
+              4
+            ],
+            "numbers": [],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "other sciences like grammar"
+          },
+          {
+            "claim": "اليونسكو وجينيس يذكرانها كأقدم جامعة",
+            "sentences": [
+              5
+            ],
+            "numbers": [],
+            "names": [
+              "اليونسكو",
+              "جينيس"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "UNESCO and Guinness World Records have cited al-Qarawiyyin as the oldest university or oldest continually operating higher learning institution in the world"
+          },
+          {
+            "claim": "بعض المؤرخين يشكون في الرواية",
+            "sentences": [
+              6
+            ],
+            "numbers": [],
+            "names": [],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "Fatima al-Fihri is quite possibly a legendary figure rather than a historical one"
+          },
+          {
+            "claim": "صارت جامعة حكومية سنة 1963",
+            "sentences": [
+              7
+            ],
+            "numbers": [
+              1963
+            ],
+            "names": [
+              "المغرب"
+            ],
+            "source": "https://en.wikipedia.org/wiki/University_of_al-Qarawiyyin",
+            "quote": "In 1963, after Moroccan independence, al-Qarawiyyin was officially transformed by royal decree into a university"
+          }
+        ]
+      }
     }
   ]
 }
