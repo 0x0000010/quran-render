@@ -150,10 +150,18 @@ def cmd_drop_today():
 
 
 def cmd_fetch_next(fmt):
-    sys.path.insert(0, str(ROOT))
-    import pipeline
-    bank = pipeline.load_bank()
-    story = pipeline.pick(bank, fmt, rendered_only=True)
+    """Fetch the render for the story the publish step will take next.
+
+    Selection is by bank status alone: the whole point is that the file is not
+    on disk yet, so requiring it locally (as pipeline.pick does) would find
+    nothing to fetch.
+    """
+    bank = json.load(open(ROOT / "stories.json", encoding="utf-8"))
+    waiting = [s for s in bank.get("stories", [])
+               if s.get("format") == fmt and s.get("status") == "rendered"]
+    if not waiting:
+        sys.exit("release_render: no rendered %s story is waiting in the bank" % fmt)
+    story = waiting[0]
     print("release_render: next %s to publish is %s" % (fmt, story["id"]))
     cmd_fetch(story["id"])
 
